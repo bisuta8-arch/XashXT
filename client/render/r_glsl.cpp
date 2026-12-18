@@ -11,6 +11,7 @@
 static GLhandleARB s_glslProgram = 0;
 static GLint s_modelViewProjectionLocation = -1;
 static GLint s_baseTextureLocation = -1;
+static GLint s_useBaseTextureLocation = -1;
 static bool s_glslAvailable = false;
 
 enum
@@ -91,9 +92,14 @@ bool R_GLSL_Init( void )
 	static const char *fragmentSource =
 		"precision mediump float;\n"
 		"uniform sampler2D uBaseTexture;\n"
+		"uniform int uUseBaseTexture;\n"
 		"varying vec2 vTexCoord;\n"
 		"varying vec4 vColor;\n"
-		"void main() { gl_FragColor = texture2D(uBaseTexture, vTexCoord) * vColor; }\n";
+		"void main() {\n"
+		"  vec4 baseColor = vec4(1.0);\n"
+		"  if (uUseBaseTexture != 0) baseColor = texture2D(uBaseTexture, vTexCoord);\n"
+		"  gl_FragColor = baseColor * vColor;\n"
+		"}\n";
 #else
 	static const char *vertexSource =
 		"#version 120\n"
@@ -111,9 +117,14 @@ bool R_GLSL_Init( void )
 	static const char *fragmentSource =
 		"#version 120\n"
 		"uniform sampler2D uBaseTexture;\n"
+		"uniform int uUseBaseTexture;\n"
 		"varying vec2 vTexCoord;\n"
 		"varying vec4 vColor;\n"
-		"void main() { gl_FragColor = texture2D(uBaseTexture, vTexCoord) * vColor; }\n";
+		"void main() {\n"
+		"  vec4 baseColor = vec4(1.0);\n"
+		"  if (uUseBaseTexture != 0) baseColor = texture2D(uBaseTexture, vTexCoord);\n"
+		"  gl_FragColor = baseColor * vColor;\n"
+		"}\n";
 #endif
 
 	GLhandleARB vertexShader = 0;
@@ -175,8 +186,9 @@ bool R_GLSL_Init( void )
 	}
 
 	s_modelViewProjectionLocation = pglGetUniformLocationARB( s_glslProgram, "uModelViewProjectionMatrix" );
-	s_baseTextureLocation = pglGetUniformLocationARB( s_glslProgram, "uBaseTexture" );
-	if( s_modelViewProjectionLocation < 0 || s_baseTextureLocation < 0 )
+	 s_baseTextureLocation = pglGetUniformLocationARB( s_glslProgram, "uBaseTexture" );
+	s_useBaseTextureLocation = pglGetUniformLocationARB( s_glslProgram, "uUseBaseTexture" );
+	if( s_modelViewProjectionLocation < 0 || s_baseTextureLocation < 0 || s_useBaseTextureLocation < 0 )
 	{
 		ALERT( at_warning, "GLSL: required Studio uniforms were not found\n" );
 		pglDeleteObjectARB( s_glslProgram );
@@ -189,7 +201,7 @@ bool R_GLSL_Init( void )
 	return true;
 }
 
-bool R_GLSL_BindStudio( void )
+bool R_GLSL_BindStudio( bool useBaseTexture )
 {
 	GLfloat matrix[16];
 
@@ -203,6 +215,7 @@ bool R_GLSL_BindStudio( void )
 	pglUseProgramObjectARB( s_glslProgram );
 	pglUniformMatrix4fvARB( s_modelViewProjectionLocation, 1, GL_FALSE, matrix );
 	pglUniform1iARB( s_baseTextureLocation, 0 );
+	pglUniform1iARB( s_useBaseTextureLocation, useBaseTexture ? 1 : 0 );
 	return true;
 }
 
@@ -219,6 +232,7 @@ void R_GLSL_Shutdown( void )
 	s_glslProgram = 0;
 	s_modelViewProjectionLocation = -1;
 	s_baseTextureLocation = -1;
+	s_useBaseTextureLocation = -1;
 	s_glslAvailable = false;
 }
 
