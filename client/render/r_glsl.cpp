@@ -1,17 +1,24 @@
 /*
- * r_glsl.cpp - optional GLSL program lifecycle.
+ * r_glsl.cpp - optional GLSL program lifecycle and Studio matrix binding.
  *
- * This first integration stage uses the renderer's already-loaded ARB shader
- * object entry points. It creates and links a tiny compatibility-profile
- * program as a capability/lifecycle smoke test, but does not bind it for
- * drawing. The existing renderer remains responsible for all rendering.
+ * The legacy renderer remains the fallback. The Studio program uses explicit
+ * vertex attributes on both desktop GLSL 1.20 and GLES GLSL ES 1.00.
  */
 #include "hud.h"
 #include "r_local.h"
 #include "r_glsl.h"
 
 static GLhandleARB s_glslProgram = 0;
+static GLint s_modelViewProjectionLocation = -1;
+static GLint s_baseTextureLocation = -1;
 static bool s_glslAvailable = false;
+
+enum
+{
+	GLSL_ATTR_POSITION = 0,
+	GLSL_ATTR_TEXCOORD = 1,
+	GLSL_ATTR_COLOR = 2
+};
 
 static bool R_GLSL_HasRequiredAPI( void )
 {
@@ -21,7 +28,9 @@ static bool R_GLSL_HasRequiredAPI( void )
 		return false;
 	if( !pglCreateShaderObjectARB || !pglShaderSourceARB || !pglCompileShaderARB ||
 		!pglCreateProgramObjectARB || !pglAttachObjectARB || !pglLinkProgramARB ||
-		!pglDeleteObjectARB || !pglGetObjectParameterivARB || !pglGetInfoLogARB )
+		!pglDeleteObjectARB || !pglGetObjectParameterivARB || !pglGetInfoLogARB ||
+		!pglBindAttribLocationARB || !pglGetUniformLocationARB ||
+		!pglUseProgramObjectARB || !pglUniformMatrix4fvARB || !pglUniform1iARB )
 		return false;
 	return true;
 }
@@ -66,33 +75,45 @@ static bool R_GLSL_CompileStage( GLenum type, const char *source, GLhandleARB *o
 bool R_GLSL_Init( void )
 {
 #ifdef __ANDROID__
-	// GLES 2.0 requires explicit vertex attributes and fragment precision.
 	static const char *vertexSource =
-		"attribute vec4 aPosition;\n"
+		"precision highp float;\n"
+		"attribute vec3 aPosition;\n"
 		"attribute vec2 aTexCoord;\n"
-		"uniform mat4 uModelViewProjection;\n"
+		"attribute vec4 aColor;\n"
+		"uniform mat4 uModelViewProjectionMatrix;\n"
 		"varying vec2 vTexCoord;\n"
+		"varying vec4 vColor;\n"
 		"void main() {\n"
-		"  gl_Position = uModelViewProjection * aPosition;\n"
+		"  gl_Position = uModelViewProjectionMatrix * vec4(aPosition, 1.0);\n"
 		"  vTexCoord = aTexCoord;\n"
+		"  vColor = aColor;\n"
 		"}\n";
 	static const char *fragmentSource =
 		"precision mediump float;\n"
 		"uniform sampler2D uBaseTexture;\n"
 		"varying vec2 vTexCoord;\n"
-		"void main() { gl_FragColor = texture2D(uBaseTexture, vTexCoord); }\n";
+		"varying vec4 vColor;\n"
+		"void main() { gl_FragColor = texture2D(uBaseTexture, vTexCoord) * vColor; }\n";
 #else
-	// Desktop compatibility-profile GLSL 1.10 smoke test.
 	static const char *vertexSource =
+		"#version 120\n"
+		"attribute vec3 aPosition;\n"
+		"attribute vec2 aTexCoord;\n"
+		"attribute vec4 aColor;\n"
+		"uniform mat4 uModelViewProjectionMatrix;\n"
 		"varying vec2 vTexCoord;\n"
+		"varying vec4 vColor;\n"
 		"void main() {\n"
-		"  gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;\n"
-		"  vTexCoord = gl_MultiTexCoord0.st;\n"
+		"  gl_Position = uModelViewProjectionMatrix * vec4(aPosition, 1.0);\n"
+		"  vTexCoord = aTexCoord;\n"
+		"  vColor = aColor;\n"
 		"}\n";
 	static const char *fragmentSource =
+		"#version 120\n"
 		"uniform sampler2D uBaseTexture;\n"
 		"varying vec2 vTexCoord;\n"
-		"void main() { gl_FragColor = texture2D(uBaseTexture, vTexCoord); }\n";
+		"varying vec4 vColor;\n"
+		"void main() { gl_FragColor = texture2D(uBaseTexture, vTexCoord) * vColor; }\n";
 #endif
 
 	GLhandleARB vertexShader = 0;
@@ -127,6 +148,9 @@ bool R_GLSL_Init( void )
 
 	pglAttachObjectARB( s_glslProgram, vertexShader );
 	pglAttachObjectARB( s_glslProgram, fragmentShader );
+	pglBindAttribLocationARB( s_glslProgram, GLSL_ATTR_POSITION, "aPosition" );
+	pglBindAttribLocationARB( s_glslProgram, GLSL_ATTR_TEXCOORD, "aTexCoord" );
+	pglBindAttribLocationARB( s_glslProgram, GLSL_ATTR_COLOR, "aColor" );
 	pglLinkProgramARB( s_glslProgram );
 	pglGetObjectParameterivARB( s_glslProgram, GL_OBJECT_LINK_STATUS_ARB, &linked );
 
@@ -150,9 +174,42 @@ bool R_GLSL_Init( void )
 		return false;
 	}
 
+	s_modelViewProjectionLocation = pglGetUniformLocationARB( s_glslProgram, "uModelViewProjectionMatrix" );
+	s_baseTextureLocation = pglGetUniformLocationARB( s_glslProgram, "uBaseTexture" );
+	if( s_modelViewProjectionLocation < 0 || s_baseTextureLocation < 0 )
+	{
+		ALERT( at_warning, "GLSL: required Studio uniforms were not found\n" );
+		pglDeleteObjectARB( s_glslProgram );
+		s_glslProgram = 0;
+		return false;
+	}
+
 	s_glslAvailable = true;
-	ALERT( at_aiconsole, "GLSL: compatibility shader program compiled and linked; legacy renderer unchanged\n" );
+	ALERT( at_aiconsole, "GLSL: Studio shader program compiled and linked; legacy draw path remains active\n" );
 	return true;
+}
+
+bool R_GLSL_BindStudio( void )
+{
+	GLfloat matrix[16];
+
+	if( !s_glslAvailable || !s_glslProgram )
+		return false;
+
+	// Studio vertex positions are CPU-skinned before submission. RI.modelviewMatrix
+	// already contains the current entity transform; do not apply it a second time.
+	RI.projectionMatrix.Concat( RI.modelviewMatrix ).CopyToArray( matrix );
+
+	pglUseProgramObjectARB( s_glslProgram );
+	pglUniformMatrix4fvARB( s_modelViewProjectionLocation, 1, GL_FALSE, matrix );
+	pglUniform1iARB( s_baseTextureLocation, 0 );
+	return true;
+}
+
+void R_GLSL_UnbindStudio( void )
+{
+	if( pglUseProgramObjectARB )
+		pglUseProgramObjectARB( 0 );
 }
 
 void R_GLSL_Shutdown( void )
@@ -160,6 +217,8 @@ void R_GLSL_Shutdown( void )
 	if( s_glslProgram && pglDeleteObjectARB )
 		pglDeleteObjectARB( s_glslProgram );
 	s_glslProgram = 0;
+	s_modelViewProjectionLocation = -1;
+	s_baseTextureLocation = -1;
 	s_glslAvailable = false;
 }
 
