@@ -16,6 +16,7 @@ GNU General Public License for more details.
 #include "hud.h"
 #include "utils.h"
 #include "r_local.h"
+#include "r_glsl.h"
 #include "com_model.h"
 #include "r_studioint.h"
 #include "pm_movevars.h"
@@ -3217,7 +3218,38 @@ void CStudioModelRenderer::StudioDrawMesh( short *ptricmds, float s, float t, in
 		pglTexCoordPointer( 2, GL_FLOAT, 0, m_arraycoord );
 	}
 
-	// draw it now
+	// The first GLSL Studio path is deliberately limited to textured,
+	// vertex-coloured meshes. Other Studio passes retain the fixed-function
+	// path until their texture-combine and lighting semantics are ported.
+	if( !FBitSet( nDrawFlags, MESH_NONORMALS ) == false )
+	{
+		// Studio's current mesh path marks normals as unavailable by default;
+		// this shader does not consume normals, so no normal array is required.
+	}
+
+	if( !FBitSet( nDrawFlags, MESH_NOCOLORS ) &&
+		!FBitSet( nDrawFlags, MESH_NOTEXCOORDS ) &&
+		!FBitSet( nDrawFlags, MESH_GLOWSHELL ) &&
+		pglVertexAttribPointerARB && pglEnableVertexAttribArrayARB &&
+		pglDisableVertexAttribArrayARB && R_GLSL_BindStudio() )
+	{
+		pglVertexAttribPointerARB( 0, 3, GL_FLOAT, GL_FALSE, sizeof( Vector ), m_arrayverts );
+		pglVertexAttribPointerARB( 1, 2, GL_FLOAT, GL_FALSE, sizeof( Vector2D ), m_arraycoord );
+		pglVertexAttribPointerARB( 2, 4, GL_UNSIGNED_BYTE, GL_TRUE, 0, m_arraycolor );
+		pglEnableVertexAttribArrayARB( 0 );
+		pglEnableVertexAttribArrayARB( 1 );
+		pglEnableVertexAttribArrayARB( 2 );
+
+		pglDrawElements( GL_TRIANGLES, m_nNumArrayElems, GL_UNSIGNED_SHORT, m_arrayelems );
+
+		pglDisableVertexAttribArrayARB( 0 );
+		pglDisableVertexAttribArrayARB( 1 );
+		pglDisableVertexAttribArrayARB( 2 );
+		R_GLSL_UnbindStudio();
+		return;
+	}
+
+	// draw it now using the original fixed-function client arrays
 	if( GL_Support( R_DRAW_RANGEELEMENTS_EXT ))
         pglDrawRangeElementsEXT( GL_TRIANGLES, 0, m_nNumArrayVerts, m_nNumArrayElems, GL_UNSIGNED_SHORT, m_arrayelems );
     else pglDrawElements( GL_TRIANGLES, m_nNumArrayElems, GL_UNSIGNED_SHORT, m_arrayelems );
