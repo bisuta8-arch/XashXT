@@ -186,7 +186,7 @@ bool R_GLSL_Init( void )
 	}
 
 	s_modelViewProjectionLocation = pglGetUniformLocationARB( s_glslProgram, "uModelViewProjectionMatrix" );
-	 s_baseTextureLocation = pglGetUniformLocationARB( s_glslProgram, "uBaseTexture" );
+	s_baseTextureLocation = pglGetUniformLocationARB( s_glslProgram, "uBaseTexture" );
 	s_useBaseTextureLocation = pglGetUniformLocationARB( s_glslProgram, "uUseBaseTexture" );
 	if( s_modelViewProjectionLocation < 0 || s_baseTextureLocation < 0 || s_useBaseTextureLocation < 0 )
 	{
