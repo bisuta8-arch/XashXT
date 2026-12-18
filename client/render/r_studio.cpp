@@ -3466,13 +3466,17 @@ void CStudioModelRenderer::StudioDrawPoints( void )
 		return;
 	}
 
-	if( m_nForceFaceFlags & STUDIO_NF_CHROME )
+	// Cache every normal in the same pose space as the transformed vertices.
+	// GLSL lighting and the existing array/decal paths need valid normals even
+	// when the model is not rendered with the legacy Chrome pass.
+	if( m_fRebuildCache )
 	{
-		scale = 1.0f + m_pCurrentEntity->curstate.renderamt * (1.0f / 255.0f);
-
-		for( int i = 0; i < m_pSubModel->numnorms && m_fRebuildCache; i++ )
+		for( int i = 0; i < m_pSubModel->numnorms; i++ )
 			m_norms[i] = m_pbonetransform[pnormbone[i]].VectorRotate( pstudionorms[i] );
 	}
+
+	if( m_nForceFaceFlags & STUDIO_NF_CHROME )
+		scale = 1.0f + m_pCurrentEntity->curstate.renderamt * (1.0f / 255.0f);
 
 	Vector *lv = m_lightvalues;
 
