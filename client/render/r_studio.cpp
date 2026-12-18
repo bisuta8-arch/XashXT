@@ -3197,25 +3197,32 @@ void CStudioModelRenderer::StudioDrawMesh( short *ptricmds, float s, float t, in
 	// we ends here for glBegin
 	if( !FBitSet( nDrawFlags, MESH_DRAWARRAY )) return;
 
-	// Use GLSL only for the basic textured, vertex-coloured Studio pass.
-	// Chrome, fog, ambient and projected-light passes retain their legacy state.
+	// GLSL handles vertex-lit textured meshes and the untextured ambient pass.
+	// Chrome, fog, shadow and projected-light passes keep their legacy fallback.
 	if( !FBitSet( nDrawFlags, MESH_NOCOLORS ) &&
-		!FBitSet( nDrawFlags, MESH_NOTEXCOORDS ) &&
 		!FBitSet( nDrawFlags, MESH_GLOWSHELL ) &&
 		pglVertexAttribPointerARB && pglEnableVertexAttribArrayARB &&
-		pglDisableVertexAttribArrayARB && R_GLSL_BindStudio() )
+		pglDisableVertexAttribArrayARB &&
+		R_GLSL_BindStudio( !FBitSet( nDrawFlags, MESH_NOTEXCOORDS )))
 	{
+		bool useTexture = !FBitSet( nDrawFlags, MESH_NOTEXCOORDS );
+
 		pglVertexAttribPointerARB( 0, 3, GL_FLOAT, GL_FALSE, sizeof( Vector ), m_arrayverts );
-		pglVertexAttribPointerARB( 1, 2, GL_FLOAT, GL_FALSE, sizeof( Vector2D ), m_arraycoord );
 		pglVertexAttribPointerARB( 2, 4, GL_UNSIGNED_BYTE, GL_TRUE, 0, m_arraycolor );
 		pglEnableVertexAttribArrayARB( 0 );
-		pglEnableVertexAttribArrayARB( 1 );
 		pglEnableVertexAttribArrayARB( 2 );
+
+		if( useTexture )
+		{
+			pglVertexAttribPointerARB( 1, 2, GL_FLOAT, GL_FALSE, sizeof( Vector2D ), m_arraycoord );
+			pglEnableVertexAttribArrayARB( 1 );
+		}
 
 		pglDrawElements( GL_TRIANGLES, m_nNumArrayElems, GL_UNSIGNED_SHORT, m_arrayelems );
 
+		if( useTexture )
+			pglDisableVertexAttribArrayARB( 1 );
 		pglDisableVertexAttribArrayARB( 0 );
-		pglDisableVertexAttribArrayARB( 1 );
 		pglDisableVertexAttribArrayARB( 2 );
 		R_GLSL_UnbindStudio();
 		return;
