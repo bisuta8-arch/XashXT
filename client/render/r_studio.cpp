@@ -3197,36 +3197,8 @@ void CStudioModelRenderer::StudioDrawMesh( short *ptricmds, float s, float t, in
 	// we ends here for glBegin
 	if( !FBitSet( nDrawFlags, MESH_DRAWARRAY )) return;
 
-	pglEnableClientState( GL_VERTEX_ARRAY );
-	pglVertexPointer( 3, GL_FLOAT, 12, m_arrayverts );
-
-	if( !FBitSet( nDrawFlags, MESH_NONORMALS ))
-	{
-		pglEnableClientState( GL_NORMAL_ARRAY );
-		pglNormalPointer( GL_FLOAT, 12, m_arraynorms );
-	}
-
-	if( !FBitSet( nDrawFlags, MESH_NOCOLORS ))
-	{
-		pglEnableClientState( GL_COLOR_ARRAY );
-		pglColorPointer( 4, GL_UNSIGNED_BYTE, 0, m_arraycolor );
-	}
-
-	if( !FBitSet( nDrawFlags, MESH_NOTEXCOORDS ))
-	{
-		pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
-		pglTexCoordPointer( 2, GL_FLOAT, 0, m_arraycoord );
-	}
-
-	// The first GLSL Studio path is deliberately limited to textured,
-	// vertex-coloured meshes. Other Studio passes retain the fixed-function
-	// path until their texture-combine and lighting semantics are ported.
-	if( !FBitSet( nDrawFlags, MESH_NONORMALS ) == false )
-	{
-		// Studio's current mesh path marks normals as unavailable by default;
-		// this shader does not consume normals, so no normal array is required.
-	}
-
+	// Use GLSL only for the basic textured, vertex-coloured Studio pass.
+	// Chrome, fog, ambient and projected-light passes retain their legacy state.
 	if( !FBitSet( nDrawFlags, MESH_NOCOLORS ) &&
 		!FBitSet( nDrawFlags, MESH_NOTEXCOORDS ) &&
 		!FBitSet( nDrawFlags, MESH_GLOWSHELL ) &&
@@ -3247,6 +3219,28 @@ void CStudioModelRenderer::StudioDrawMesh( short *ptricmds, float s, float t, in
 		pglDisableVertexAttribArrayARB( 2 );
 		R_GLSL_UnbindStudio();
 		return;
+	}
+
+	// Fixed-function fallback for unsupported Studio passes.
+	pglEnableClientState( GL_VERTEX_ARRAY );
+	pglVertexPointer( 3, GL_FLOAT, 12, m_arrayverts );
+
+	if( !FBitSet( nDrawFlags, MESH_NONORMALS ))
+	{
+		pglEnableClientState( GL_NORMAL_ARRAY );
+		pglNormalPointer( GL_FLOAT, 12, m_arraynorms );
+	}
+
+	if( !FBitSet( nDrawFlags, MESH_NOCOLORS ))
+	{
+		pglEnableClientState( GL_COLOR_ARRAY );
+		pglColorPointer( 4, GL_UNSIGNED_BYTE, 0, m_arraycolor );
+	}
+
+	if( !FBitSet( nDrawFlags, MESH_NOTEXCOORDS ))
+	{
+		pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
+		pglTexCoordPointer( 2, GL_FLOAT, 0, m_arraycoord );
 	}
 
 	// draw it now using the original fixed-function client arrays
