@@ -16,6 +16,7 @@ GNU General Public License for more details.
 #include "hud.h"
 #include "utils.h"
 #include "r_local.h"
+#include "r_glsl.h"
 #include "com_model.h"
 #include "r_studioint.h"
 #include "pm_movevars.h"
@@ -3039,7 +3040,7 @@ StudioDrawMesh
 
 ===============
 */
-void CStudioModelRenderer::StudioDrawMesh( short *ptricmds, float s, float t, int nDrawFlags, int nFaceFlags )
+void CStudioModelRenderer::StudioDrawMesh( short *ptricmds, float s, float t, int nDrawFlags, int nFaceFlags, bool allowDiffuseShader )
 {
 	byte	alpha = 255;
 	byte	scale = 255;
@@ -3196,6 +3197,43 @@ void CStudioModelRenderer::StudioDrawMesh( short *ptricmds, float s, float t, in
 	// we ends here for glBegin
 	if( !FBitSet( nDrawFlags, MESH_DRAWARRAY )) return;
 
+	// GLSL handles vertex-lit meshes, untextured ambient, and texture-only diffuse.
+	// Chrome, fog, shadow and projected-light passes keep their legacy fallback.
+	bool useVertexColor = !FBitSet( nDrawFlags, MESH_NOCOLORS );
+	if( ( useVertexColor || allowDiffuseShader ) &&
+		!FBitSet( nDrawFlags, MESH_GLOWSHELL ) &&
+		pglVertexAttribPointerARB && pglEnableVertexAttribArrayARB &&
+		pglDisableVertexAttribArrayARB &&
+		R_GLSL_BindStudio( !FBitSet( nDrawFlags, MESH_NOTEXCOORDS ), useVertexColor ))
+	{
+		bool useTexture = !FBitSet( nDrawFlags, MESH_NOTEXCOORDS );
+
+		pglVertexAttribPointerARB( 0, 3, GL_FLOAT, GL_FALSE, sizeof( Vector ), m_arrayverts );
+		pglEnableVertexAttribArrayARB( 0 );
+		if( useVertexColor )
+		{
+			pglVertexAttribPointerARB( 2, 4, GL_UNSIGNED_BYTE, GL_TRUE, 0, m_arraycolor );
+			pglEnableVertexAttribArrayARB( 2 );
+		}
+
+		if( useTexture )
+		{
+			pglVertexAttribPointerARB( 1, 2, GL_FLOAT, GL_FALSE, sizeof( Vector2D ), m_arraycoord );
+			pglEnableVertexAttribArrayARB( 1 );
+		}
+
+		pglDrawElements( GL_TRIANGLES, m_nNumArrayElems, GL_UNSIGNED_SHORT, m_arrayelems );
+
+		if( useTexture )
+			pglDisableVertexAttribArrayARB( 1 );
+		pglDisableVertexAttribArrayARB( 0 );
+		if( useVertexColor )
+			pglDisableVertexAttribArrayARB( 2 );
+		R_GLSL_UnbindStudio();
+		return;
+	}
+
+	// Fixed-function fallback for unsupported Studio passes.
 	pglEnableClientState( GL_VERTEX_ARRAY );
 	pglVertexPointer( 3, GL_FLOAT, 12, m_arrayverts );
 
@@ -3217,7 +3255,7 @@ void CStudioModelRenderer::StudioDrawMesh( short *ptricmds, float s, float t, in
 		pglTexCoordPointer( 2, GL_FLOAT, 0, m_arraycoord );
 	}
 
-	// draw it now
+	// draw it now using the original fixed-function client arrays
 	if( GL_Support( R_DRAW_RANGEELEMENTS_EXT ))
         pglDrawRangeElementsEXT( GL_TRIANGLES, 0, m_nNumArrayVerts, m_nNumArrayElems, GL_UNSIGNED_SHORT, m_arrayelems );
     else pglDrawElements( GL_TRIANGLES, m_nNumArrayElems, GL_UNSIGNED_SHORT, m_arrayelems );
@@ -3391,7 +3429,7 @@ void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short
 			R_SetupOverbright( true );
                     }
 
-		StudioDrawMesh( ptricmds, s, t, nDrawFlags, nFaceFlags );
+		StudioDrawMesh( ptricmds, s, t, nDrawFlags, nFaceFlags, drawPass == STUDIO_PASS_DIFFUSE );
 
 		if( drawPass == STUDIO_PASS_SHADOW || drawPass == STUDIO_PASS_AMBIENT )
 		{
@@ -3466,13 +3504,17 @@ void CStudioModelRenderer::StudioDrawPoints( void )
 		return;
 	}
 
-	if( m_nForceFaceFlags & STUDIO_NF_CHROME )
+	// Cache every normal in the same pose space as the transformed vertices.
+	// GLSL lighting and the existing array/decal paths need valid normals even
+	// when the model is not rendered with the legacy Chrome pass.
+	if( m_fRebuildCache )
 	{
-		scale = 1.0f + m_pCurrentEntity->curstate.renderamt * (1.0f / 255.0f);
-
-		for( int i = 0; i < m_pSubModel->numnorms && m_fRebuildCache; i++ )
+		for( int i = 0; i < m_pSubModel->numnorms; i++ )
 			m_norms[i] = m_pbonetransform[pnormbone[i]].VectorRotate( pstudionorms[i] );
 	}
+
+	if( m_nForceFaceFlags & STUDIO_NF_CHROME )
+		scale = 1.0f + m_pCurrentEntity->curstate.renderamt * (1.0f / 255.0f);
 
 	Vector *lv = m_lightvalues;
 

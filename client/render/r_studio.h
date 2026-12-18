@@ -248,7 +248,7 @@ private:
 
 	virtual void StudioDrawMeshes( mstudiotexture_t *ptexture, short *pskinref, StudioPassMode drawPass );
 
-	virtual void StudioDrawMesh( short *ptricmds, float s, float t, int nDrawFlags, int nFaceFlags );
+	virtual void StudioDrawMesh( short *ptricmds, float s, float t, int nDrawFlags, int nFaceFlags, bool allowDiffuseShader );
 
 	virtual void StudioFormatAttachment( Vector &point, bool bInverse );
 

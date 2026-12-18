@@ -19,6 +19,7 @@ GNU General Public License for more details.
 #include "utils.h"
 #include "r_local.h"
 #include "r_programs.h"
+#include "r_glsl.h"
 #include "r_particle.h"
 #include "r_weather.h"
 #include "mathlib.h"
@@ -278,6 +279,62 @@ static dllfunc_t shaderobjectsfuncs[] =
 { "glGetAttribLocationARB"        , (void **)&pglGetAttribLocationARB },
 { NULL, NULL }
 };
+
+#ifdef __ANDROID__
+// OpenGL ES 2.0 exposes the shader-object API without the desktop ARB suffix.
+// Load the complete subset used by the optional GLSL renderer, not only the
+// compile/link smoke-test entry points.
+static dllfunc_t oes_shaderobjectsfuncs[] =
+{
+{ "glDeleteObject"             , (void **)&pglDeleteObjectARB },
+{ "glGetHandle"                , (void **)&pglGetHandleARB },
+{ "glDetachObject"             , (void **)&pglDetachObjectARB },
+{ "glCreateShader"             , (void **)&pglCreateShaderObjectARB },
+{ "glShaderSource"             , (void **)&pglShaderSourceARB },
+{ "glCompileShader"            , (void **)&pglCompileShaderARB },
+{ "glCreateProgram"            , (void **)&pglCreateProgramObjectARB },
+{ "glAttachObject"             , (void **)&pglAttachObjectARB },
+{ "glLinkProgram"              , (void **)&pglLinkProgramARB },
+{ "glUseProgram"               , (void **)&pglUseProgramObjectARB },
+{ "glValidateProgram"          , (void **)&pglValidateProgramARB },
+{ "glUniform1f"                , (void **)&pglUniform1fARB },
+{ "glUniform2f"                , (void **)&pglUniform2fARB },
+{ "glUniform3f"                , (void **)&pglUniform3fARB },
+{ "glUniform4f"                , (void **)&pglUniform4fARB },
+{ "glUniform1i"                , (void **)&pglUniform1iARB },
+{ "glUniform2i"                , (void **)&pglUniform2iARB },
+{ "glUniform3i"                , (void **)&pglUniform3iARB },
+{ "glUniform4i"                , (void **)&pglUniform4iARB },
+{ "glUniform1fv"               , (void **)&pglUniform1fvARB },
+{ "glUniform2fv"               , (void **)&pglUniform2fvARB },
+{ "glUniform3fv"               , (void **)&pglUniform3fvARB },
+{ "glUniform4fv"               , (void **)&pglUniform4fvARB },
+{ "glUniform1iv"               , (void **)&pglUniform1ivARB },
+{ "glUniform2iv"               , (void **)&pglUniform2ivARB },
+{ "glUniform3iv"               , (void **)&pglUniform3ivARB },
+{ "glUniform4iv"               , (void **)&pglUniform4ivARB },
+{ "glUniformMatrix2fv"         , (void **)&pglUniformMatrix2fvARB },
+{ "glUniformMatrix3fv"         , (void **)&pglUniformMatrix3fvARB },
+{ "glUniformMatrix4fv"         , (void **)&pglUniformMatrix4fvARB },
+{ "glGetObjectParameteriv"     , (void **)&pglGetObjectParameterivARB },
+{ "glGetInfoLog"               , (void **)&pglGetInfoLogARB },
+{ "glGetUniformLocation"       , (void **)&pglGetUniformLocationARB },
+{ "glGetUniformfv"             , (void **)&pglGetUniformfvARB },
+{ "glGetUniformiv"             , (void **)&pglGetUniformivARB },
+{ NULL, NULL }
+};
+
+static dllfunc_t oes_vertexshaderfuncs[] =
+{
+{ "glVertexAttribPointer"      , (void **)&pglVertexAttribPointerARB },
+{ "glEnableVertexAttribArray"  , (void **)&pglEnableVertexAttribArrayARB },
+{ "glDisableVertexAttribArray" , (void **)&pglDisableVertexAttribArrayARB },
+{ "glBindAttribLocation"       , (void **)&pglBindAttribLocationARB },
+{ "glGetActiveAttrib"          , (void **)&pglGetActiveAttribARB },
+{ "glGetAttribLocation"        , (void **)&pglGetAttribLocationARB },
+{ NULL, NULL }
+};
+#endif
 
 static dllfunc_t vertexshaderfuncs[] =
 {
@@ -565,11 +622,24 @@ static void GL_InitExtensions( void )
 	GL_CheckExtension( "GL_ARB_fragment_program", cgprogramfuncs, R_FRAGMENT_PROGRAM_EXT );
 	GL_CheckExtension( "GL_ARB_texture_env_add", NULL, R_TEXTURE_ENV_ADD_EXT );
 
-	// vp and fp shaders
+	// Desktop ARB shader API.
 	GL_CheckExtension( "GL_ARB_shader_objects", shaderobjectsfuncs, R_SHADER_OBJECTS_EXT );
 	GL_CheckExtension( "GL_ARB_shading_language_100", NULL, R_SHADER_GLSL100_EXT );
 	GL_CheckExtension( "GL_ARB_vertex_shader", vertexshaderfuncs, R_VERTEX_SHADER_EXT );
 	GL_CheckExtension( "GL_ARB_fragment_shader", NULL, R_FRAGMENT_SHADER_EXT );
+
+#ifdef __ANDROID__
+	// GLES 2.0 uses the OES extension names and unsuffixed entry points.
+	// Retry only when the corresponding desktop ARB capability was not found.
+	if( !GL_Support( R_SHADER_OBJECTS_EXT ))
+		GL_CheckExtension( "GL_OES_shader_objects", oes_shaderobjectsfuncs, R_SHADER_OBJECTS_EXT );
+	if( !GL_Support( R_SHADER_GLSL100_EXT ))
+		GL_CheckExtension( "GL_OES_shading_language_100", NULL, R_SHADER_GLSL100_EXT );
+	if( !GL_Support( R_VERTEX_SHADER_EXT ))
+		GL_CheckExtension( "GL_OES_vertex_shader", oes_vertexshaderfuncs, R_VERTEX_SHADER_EXT );
+	if( !GL_Support( R_FRAGMENT_SHADER_EXT ))
+		GL_CheckExtension( "GL_OES_fragment_shader", NULL, R_FRAGMENT_SHADER_EXT );
+#endif
 
 	GL_CheckExtension( "GL_ARB_depth_texture", NULL, R_DEPTH_TEXTURE );
 	GL_CheckExtension( "GL_ARB_shadow", NULL, R_SHADOW_EXT );
@@ -855,6 +925,7 @@ bool R_Init( void )
 	GL_SetDefaultState();
 	GL_InitExtensions();
 	GL_InitPrograms();
+	R_GLSL_Init();
 	GL_InitTextures();
 
 	R_InitWeather();
@@ -895,6 +966,7 @@ void R_Shutdown( void )
 
 	R_FreeCinematics();
 	GL_FreePorgrams();
+	R_GLSL_Shutdown();
 	R_ResetWeather();
 
 	Sys_FreeLibrary( &opengl_dll );

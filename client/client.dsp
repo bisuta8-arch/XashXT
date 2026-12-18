@@ -237,6 +237,10 @@ SOURCE=.\render\r_grass.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\render\r_glsl.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\render\r_light.cpp
 # End Source File
 # Begin Source File
@@ -398,6 +402,10 @@ SOURCE=..\game_shared\pm_shared.h
 # Begin Source File
 
 SOURCE=.\render\r_grass.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\render\r_glsl.h
 # End Source File
 # Begin Source File
 
