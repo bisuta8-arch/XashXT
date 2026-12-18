@@ -15,7 +15,7 @@ static bool s_glslAvailable = false;
 
 static bool R_GLSL_HasRequiredAPI( void )
 {
-	if( !GL_Support( R_SHADER_OBJECTS_EXT ))
+	if( !GL_Support( R_SHADER_OBJECTS_EXT ) || !GL_Support( R_SHADER_GLSL100_EXT ))
 		return false;
 	if( !GL_Support( R_VERTEX_SHADER_EXT ) || !GL_Support( R_FRAGMENT_SHADER_EXT ))
 		return false;
@@ -66,7 +66,7 @@ static bool R_GLSL_CompileStage( GLenum type, const char *source, GLhandleARB *o
 bool R_GLSL_Init( void )
 {
 	static const char *vertexSource =
-		"#version 120\n"
+		"// GLSL 1.10 baseline (OpenGL 2.0)\n"
 		"varying vec2 vTexCoord;\n"
 		"void main() {\n"
 		"  gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;\n"
