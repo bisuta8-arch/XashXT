@@ -282,17 +282,56 @@ static dllfunc_t shaderobjectsfuncs[] =
 
 #ifdef __ANDROID__
 // OpenGL ES 2.0 exposes the shader-object API without the desktop ARB suffix.
+// Load the complete subset used by the optional GLSL renderer, not only the
+// compile/link smoke-test entry points.
 static dllfunc_t oes_shaderobjectsfuncs[] =
 {
-{ "glDeleteObject"       , (void **)&pglDeleteObjectARB },
-{ "glCreateShader"       , (void **)&pglCreateShaderObjectARB },
-{ "glShaderSource"       , (void **)&pglShaderSourceARB },
-{ "glCompileShader"      , (void **)&pglCompileShaderARB },
-{ "glCreateProgram"      , (void **)&pglCreateProgramObjectARB },
-{ "glAttachShader"       , (void **)&pglAttachObjectARB },
-{ "glLinkProgram"        , (void **)&pglLinkProgramARB },
-{ "glGetObjectParameteriv" , (void **)&pglGetObjectParameterivARB },
-{ "glGetInfoLog"         , (void **)&pglGetInfoLogARB },
+{ "glDeleteObject"             , (void **)&pglDeleteObjectARB },
+{ "glGetHandle"                , (void **)&pglGetHandleARB },
+{ "glDetachObject"             , (void **)&pglDetachObjectARB },
+{ "glCreateShader"             , (void **)&pglCreateShaderObjectARB },
+{ "glShaderSource"             , (void **)&pglShaderSourceARB },
+{ "glCompileShader"            , (void **)&pglCompileShaderARB },
+{ "glCreateProgram"            , (void **)&pglCreateProgramObjectARB },
+{ "glAttachObject"             , (void **)&pglAttachObjectARB },
+{ "glLinkProgram"              , (void **)&pglLinkProgramARB },
+{ "glUseProgram"               , (void **)&pglUseProgramObjectARB },
+{ "glValidateProgram"          , (void **)&pglValidateProgramARB },
+{ "glUniform1f"                , (void **)&pglUniform1fARB },
+{ "glUniform2f"                , (void **)&pglUniform2fARB },
+{ "glUniform3f"                , (void **)&pglUniform3fARB },
+{ "glUniform4f"                , (void **)&pglUniform4fARB },
+{ "glUniform1i"                , (void **)&pglUniform1iARB },
+{ "glUniform2i"                , (void **)&pglUniform2iARB },
+{ "glUniform3i"                , (void **)&pglUniform3iARB },
+{ "glUniform4i"                , (void **)&pglUniform4iARB },
+{ "glUniform1fv"               , (void **)&pglUniform1fvARB },
+{ "glUniform2fv"               , (void **)&pglUniform2fvARB },
+{ "glUniform3fv"               , (void **)&pglUniform3fvARB },
+{ "glUniform4fv"               , (void **)&pglUniform4fvARB },
+{ "glUniform1iv"               , (void **)&pglUniform1ivARB },
+{ "glUniform2iv"               , (void **)&pglUniform2ivARB },
+{ "glUniform3iv"               , (void **)&pglUniform3ivARB },
+{ "glUniform4iv"               , (void **)&pglUniform4ivARB },
+{ "glUniformMatrix2fv"         , (void **)&pglUniformMatrix2fvARB },
+{ "glUniformMatrix3fv"         , (void **)&pglUniformMatrix3fvARB },
+{ "glUniformMatrix4fv"         , (void **)&pglUniformMatrix4fvARB },
+{ "glGetObjectParameteriv"     , (void **)&pglGetObjectParameterivARB },
+{ "glGetInfoLog"               , (void **)&pglGetInfoLogARB },
+{ "glGetUniformLocation"       , (void **)&pglGetUniformLocationARB },
+{ "glGetUniformfv"             , (void **)&pglGetUniformfvARB },
+{ "glGetUniformiv"             , (void **)&pglGetUniformivARB },
+{ NULL, NULL }
+};
+
+static dllfunc_t oes_vertexshaderfuncs[] =
+{
+{ "glVertexAttribPointer"      , (void **)&pglVertexAttribPointerARB },
+{ "glEnableVertexAttribArray"  , (void **)&pglEnableVertexAttribArrayARB },
+{ "glDisableVertexAttribArray" , (void **)&pglDisableVertexAttribArrayARB },
+{ "glBindAttribLocation"       , (void **)&pglBindAttribLocationARB },
+{ "glGetActiveAttrib"          , (void **)&pglGetActiveAttribARB },
+{ "glGetAttribLocation"        , (void **)&pglGetAttribLocationARB },
 { NULL, NULL }
 };
 #endif
@@ -597,7 +636,7 @@ static void GL_InitExtensions( void )
 	if( !GL_Support( R_SHADER_GLSL100_EXT ))
 		GL_CheckExtension( "GL_OES_shading_language_100", NULL, R_SHADER_GLSL100_EXT );
 	if( !GL_Support( R_VERTEX_SHADER_EXT ))
-		GL_CheckExtension( "GL_OES_vertex_shader", NULL, R_VERTEX_SHADER_EXT );
+		GL_CheckExtension( "GL_OES_vertex_shader", oes_vertexshaderfuncs, R_VERTEX_SHADER_EXT );
 	if( !GL_Support( R_FRAGMENT_SHADER_EXT ))
 		GL_CheckExtension( "GL_OES_fragment_shader", NULL, R_FRAGMENT_SHADER_EXT );
 #endif
