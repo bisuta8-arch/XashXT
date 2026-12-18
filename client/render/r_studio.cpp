@@ -3040,7 +3040,7 @@ StudioDrawMesh
 
 ===============
 */
-void CStudioModelRenderer::StudioDrawMesh( short *ptricmds, float s, float t, int nDrawFlags, int nFaceFlags )
+void CStudioModelRenderer::StudioDrawMesh( short *ptricmds, float s, float t, int nDrawFlags, int nFaceFlags, bool allowDiffuseShader )
 {
 	byte	alpha = 255;
 	byte	scale = 255;
@@ -3203,7 +3203,7 @@ void CStudioModelRenderer::StudioDrawMesh( short *ptricmds, float s, float t, in
 		!FBitSet( nDrawFlags, MESH_GLOWSHELL ) &&
 		pglVertexAttribPointerARB && pglEnableVertexAttribArrayARB &&
 		pglDisableVertexAttribArrayARB &&
-		R_GLSL_BindStudio( !FBitSet( nDrawFlags, MESH_NOTEXCOORDS )))
+		R_GLSL_BindStudio( !FBitSet( nDrawFlags, MESH_NOTEXCOORDS ), useVertexColor ))
 	{
 		bool useTexture = !FBitSet( nDrawFlags, MESH_NOTEXCOORDS );
 
@@ -3424,7 +3424,7 @@ void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short
 			R_SetupOverbright( true );
                     }
 
-		StudioDrawMesh( ptricmds, s, t, nDrawFlags, nFaceFlags );
+		StudioDrawMesh( ptricmds, s, t, nDrawFlags, nFaceFlags, drawPass == STUDIO_PASS_DIFFUSE );
 
 		if( drawPass == STUDIO_PASS_SHADOW || drawPass == STUDIO_PASS_AMBIENT )
 		{
