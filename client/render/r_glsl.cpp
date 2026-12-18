@@ -12,6 +12,7 @@ static GLhandleARB s_glslProgram = 0;
 static GLint s_modelViewProjectionLocation = -1;
 static GLint s_baseTextureLocation = -1;
 static GLint s_useBaseTextureLocation = -1;
+static GLint s_useVertexColorLocation = -1;
 static bool s_glslAvailable = false;
 
 enum
@@ -188,7 +189,8 @@ bool R_GLSL_Init( void )
 	s_modelViewProjectionLocation = pglGetUniformLocationARB( s_glslProgram, "uModelViewProjectionMatrix" );
 	s_baseTextureLocation = pglGetUniformLocationARB( s_glslProgram, "uBaseTexture" );
 	s_useBaseTextureLocation = pglGetUniformLocationARB( s_glslProgram, "uUseBaseTexture" );
-	if( s_modelViewProjectionLocation < 0 || s_baseTextureLocation < 0 || s_useBaseTextureLocation < 0 )
+	s_useVertexColorLocation = pglGetUniformLocationARB( s_glslProgram, "uUseVertexColor" );
+	if( s_modelViewProjectionLocation < 0 || s_baseTextureLocation < 0 || s_useBaseTextureLocation < 0 || s_useVertexColorLocation < 0 )
 	{
 		ALERT( at_warning, "GLSL: required Studio uniforms were not found\n" );
 		pglDeleteObjectARB( s_glslProgram );
@@ -201,7 +203,7 @@ bool R_GLSL_Init( void )
 	return true;
 }
 
-bool R_GLSL_BindStudio( bool useBaseTexture )
+bool R_GLSL_BindStudio( bool useBaseTexture, bool useVertexColor )
 {
 	GLfloat matrix[16];
 
@@ -216,6 +218,7 @@ bool R_GLSL_BindStudio( bool useBaseTexture )
 	pglUniformMatrix4fvARB( s_modelViewProjectionLocation, 1, GL_FALSE, matrix );
 	pglUniform1iARB( s_baseTextureLocation, 0 );
 	pglUniform1iARB( s_useBaseTextureLocation, useBaseTexture ? 1 : 0 );
+	pglUniform1iARB( s_useVertexColorLocation, useVertexColor ? 1 : 0 );
 	return true;
 }
 
@@ -233,6 +236,7 @@ void R_GLSL_Shutdown( void )
 	s_modelViewProjectionLocation = -1;
 	s_baseTextureLocation = -1;
 	s_useBaseTextureLocation = -1;
+	s_useVertexColorLocation = -1;
 	s_glslAvailable = false;
 }
 
