@@ -280,6 +280,23 @@ static dllfunc_t shaderobjectsfuncs[] =
 { NULL, NULL }
 };
 
+#ifdef __ANDROID__
+// OpenGL ES 2.0 exposes the shader-object API without the desktop ARB suffix.
+static dllfunc_t oes_shaderobjectsfuncs[] =
+{
+{ "glDeleteObject"       , (void **)&pglDeleteObjectARB },
+{ "glCreateShader"       , (void **)&pglCreateShaderObjectARB },
+{ "glShaderSource"       , (void **)&pglShaderSourceARB },
+{ "glCompileShader"      , (void **)&pglCompileShaderARB },
+{ "glCreateProgram"      , (void **)&pglCreateProgramObjectARB },
+{ "glAttachShader"       , (void **)&pglAttachObjectARB },
+{ "glLinkProgram"        , (void **)&pglLinkProgramARB },
+{ "glGetObjectParameteriv" , (void **)&pglGetObjectParameterivARB },
+{ "glGetInfoLog"         , (void **)&pglGetInfoLogARB },
+{ NULL, NULL }
+};
+#endif
+
 static dllfunc_t vertexshaderfuncs[] =
 {
 { "glVertexAttribPointerARB"      , (void **)&pglVertexAttribPointerARB },
@@ -566,11 +583,24 @@ static void GL_InitExtensions( void )
 	GL_CheckExtension( "GL_ARB_fragment_program", cgprogramfuncs, R_FRAGMENT_PROGRAM_EXT );
 	GL_CheckExtension( "GL_ARB_texture_env_add", NULL, R_TEXTURE_ENV_ADD_EXT );
 
-	// vp and fp shaders
+	// Desktop ARB shader API.
 	GL_CheckExtension( "GL_ARB_shader_objects", shaderobjectsfuncs, R_SHADER_OBJECTS_EXT );
 	GL_CheckExtension( "GL_ARB_shading_language_100", NULL, R_SHADER_GLSL100_EXT );
 	GL_CheckExtension( "GL_ARB_vertex_shader", vertexshaderfuncs, R_VERTEX_SHADER_EXT );
 	GL_CheckExtension( "GL_ARB_fragment_shader", NULL, R_FRAGMENT_SHADER_EXT );
+
+#ifdef __ANDROID__
+	// GLES 2.0 uses the OES extension names and unsuffixed entry points.
+	// Retry only when the corresponding desktop ARB capability was not found.
+	if( !GL_Support( R_SHADER_OBJECTS_EXT ))
+		GL_CheckExtension( "GL_OES_shader_objects", oes_shaderobjectsfuncs, R_SHADER_OBJECTS_EXT );
+	if( !GL_Support( R_SHADER_GLSL100_EXT ))
+		GL_CheckExtension( "GL_OES_shading_language_100", NULL, R_SHADER_GLSL100_EXT );
+	if( !GL_Support( R_VERTEX_SHADER_EXT ))
+		GL_CheckExtension( "GL_OES_vertex_shader", NULL, R_VERTEX_SHADER_EXT );
+	if( !GL_Support( R_FRAGMENT_SHADER_EXT ))
+		GL_CheckExtension( "GL_OES_fragment_shader", NULL, R_FRAGMENT_SHADER_EXT );
+#endif
 
 	GL_CheckExtension( "GL_ARB_depth_texture", NULL, R_DEPTH_TEXTURE );
 	GL_CheckExtension( "GL_ARB_shadow", NULL, R_SHADOW_EXT );
