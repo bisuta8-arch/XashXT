@@ -8,7 +8,7 @@
 bool R_GLSL_Init( void );
 void R_GLSL_Shutdown( void );
 bool R_GLSL_IsAvailable( void );
-bool R_GLSL_BindStudio( void );
+bool R_GLSL_BindStudio( bool useBaseTexture );
 void R_GLSL_UnbindStudio( void );
 
 #endif /* R_GLSL_H */
