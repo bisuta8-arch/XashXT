@@ -73,7 +73,7 @@ bool R_GLSL_Init( void )
 		"  vTexCoord = gl_MultiTexCoord0.st;\n"
 		"}\n";
 	static const char *fragmentSource =
-		"#version 120\n"
+		"// GLSL 1.10 baseline (OpenGL 2.0)\n"
 		"uniform sampler2D uBaseTexture;\n"
 		"varying vec2 vTexCoord;\n"
 		"void main() { gl_FragColor = texture2D(uBaseTexture, vTexCoord); }\n";
