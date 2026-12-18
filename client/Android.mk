@@ -50,6 +50,7 @@ SRCS += ./render/r_bloom.cpp
 SRCS += ./render/r_cull.cpp
 SRCS += ./render/r_debug.cpp
 SRCS += ./render/r_grass.cpp
+SRCS += ./render/r_glsl.cpp
 SRCS += ./render/r_light.cpp
 SRCS += ./render/r_main.cpp
 SRCS += ./render/r_mirror.cpp
