@@ -93,13 +93,16 @@ bool R_GLSL_Init( void )
 	static const char *fragmentSource =
 		"precision mediump float;\n"
 		"uniform sampler2D uBaseTexture;\n"
-		"uniform int uUseBaseTexture;\\n\"\n\t\t\"uniform int uUseVertexColor;\n"
+		"uniform int uUseBaseTexture;\n"
+		"uniform int uUseVertexColor;\n"
 		"varying vec2 vTexCoord;\n"
 		"varying vec4 vColor;\n"
 		"void main() {\n"
 		"  vec4 baseColor = vec4(1.0);\n"
 		"  if (uUseBaseTexture != 0) baseColor = texture2D(uBaseTexture, vTexCoord);\n"
-		"  vec4 vertexColor = vec4(1.0);\\n\"\n\t\t\"  if (uUseVertexColor != 0) vertexColor = vColor;\\n\"\n\t\t\"  gl_FragColor = baseColor * vertexColor;\n"
+		"  vec4 vertexColor = vec4(1.0);\n"
+		"  if (uUseVertexColor != 0) vertexColor = vColor;\n"
+		"  gl_FragColor = baseColor * vertexColor;\n"
 		"}\n";
 #else
 	static const char *vertexSource =
@@ -118,13 +121,16 @@ bool R_GLSL_Init( void )
 	static const char *fragmentSource =
 		"#version 120\n"
 		"uniform sampler2D uBaseTexture;\n"
-		"uniform int uUseBaseTexture;\\n\"\n\t\t\"uniform int uUseVertexColor;\n"
+		"uniform int uUseBaseTexture;\n"
+		"uniform int uUseVertexColor;\n"
 		"varying vec2 vTexCoord;\n"
 		"varying vec4 vColor;\n"
 		"void main() {\n"
 		"  vec4 baseColor = vec4(1.0);\n"
 		"  if (uUseBaseTexture != 0) baseColor = texture2D(uBaseTexture, vTexCoord);\n"
-		"  vec4 vertexColor = vec4(1.0);\\n\"\n\t\t\"  if (uUseVertexColor != 0) vertexColor = vColor;\\n\"\n\t\t\"  gl_FragColor = baseColor * vertexColor;\n"
+		"  vec4 vertexColor = vec4(1.0);\n"
+		"  if (uUseVertexColor != 0) vertexColor = vColor;\n"
+		"  gl_FragColor = baseColor * vertexColor;\n"
 		"}\n";
 #endif
 
