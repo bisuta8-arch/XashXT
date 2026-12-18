@@ -65,18 +65,35 @@ static bool R_GLSL_CompileStage( GLenum type, const char *source, GLhandleARB *o
 
 bool R_GLSL_Init( void )
 {
+#ifdef __ANDROID__
+	// GLES 2.0 requires explicit vertex attributes and fragment precision.
 	static const char *vertexSource =
-		"// GLSL 1.10 baseline (OpenGL 2.0)\n"
+		"attribute vec4 aPosition;\n"
+		"attribute vec2 aTexCoord;\n"
+		"uniform mat4 uModelViewProjection;\n"
+		"varying vec2 vTexCoord;\n"
+		"void main() {\n"
+		"  gl_Position = uModelViewProjection * aPosition;\n"
+		"  vTexCoord = aTexCoord;\n"
+		"}\n";
+	static const char *fragmentSource =
+		"precision mediump float;\n"
+		"uniform sampler2D uBaseTexture;\n"
+		"varying vec2 vTexCoord;\n"
+		"void main() { gl_FragColor = texture2D(uBaseTexture, vTexCoord); }\n";
+#else
+	// Desktop compatibility-profile GLSL 1.10 smoke test.
+	static const char *vertexSource =
 		"varying vec2 vTexCoord;\n"
 		"void main() {\n"
 		"  gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;\n"
 		"  vTexCoord = gl_MultiTexCoord0.st;\n"
 		"}\n";
 	static const char *fragmentSource =
-		"// GLSL 1.10 baseline (OpenGL 2.0)\n"
 		"uniform sampler2D uBaseTexture;\n"
 		"varying vec2 vTexCoord;\n"
 		"void main() { gl_FragColor = texture2D(uBaseTexture, vTexCoord); }\n";
+#endif
 
 	GLhandleARB vertexShader = 0;
 	GLhandleARB fragmentShader = 0;
