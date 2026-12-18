@@ -19,6 +19,7 @@ GNU General Public License for more details.
 #include "utils.h"
 #include "r_local.h"
 #include "r_programs.h"
+#include "r_glsl.h"
 #include "r_particle.h"
 #include "r_weather.h"
 #include "mathlib.h"
@@ -855,6 +856,7 @@ bool R_Init( void )
 	GL_SetDefaultState();
 	GL_InitExtensions();
 	GL_InitPrograms();
+	R_GLSL_Init();
 	GL_InitTextures();
 
 	R_InitWeather();
@@ -895,6 +897,7 @@ void R_Shutdown( void )
 
 	R_FreeCinematics();
 	GL_FreePorgrams();
+	R_GLSL_Shutdown();
 	R_ResetWeather();
 
 	Sys_FreeLibrary( &opengl_dll );
