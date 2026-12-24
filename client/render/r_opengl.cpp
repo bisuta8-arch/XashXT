@@ -651,6 +651,7 @@ static const char glsl120_pbr_vertex[] =
 	"varying vec3 vViewPosition;\n"
 	"varying vec3 vViewNormal;\n"
 	"varying vec2 vTexCoord;\n"
+	"varying vec2 vLightmapCoord;\n"
 	"void main()\n"
 	"{\n"
 	"    vec4 viewPosition = gl_ModelViewMatrix * gl_Vertex;\n"
@@ -658,6 +659,7 @@ static const char glsl120_pbr_vertex[] =
 	"    vViewPosition = viewPosition.xyz;\n"
 	"    vViewNormal = normalize(gl_NormalMatrix * gl_Normal);\n"
 	"    vTexCoord = gl_MultiTexCoord0.st;\n"
+	"    vLightmapCoord = gl_MultiTexCoord1.st;\n"
 	"}\n";
 
 static const char glsl120_pbr_fragment[] =
@@ -690,6 +692,7 @@ static const char glsl120_pbr_fragment[] =
 	"varying vec3 vViewPosition;\n"
 	"varying vec3 vViewNormal;\n"
 	"varying vec2 vTexCoord;\n"
+	"varying vec2 vLightmapCoord;\n"
 	"const float PI = 3.14159265359;\n"
 	"vec3 getNormal()\n"
 	"{\n"
@@ -736,7 +739,7 @@ static const char glsl120_pbr_fragment[] =
 	"    vec3 diffuse = (1.0 - F) * (1.0 - metallic) * albedo / PI;\n"
 	"    vec3 directLight = (diffuse + specular) * uLightColor * NdotL;\n"
 	"    vec3 ambient = uAmbientColor * albedo * ao;\n"
-	"    if (uUseLightmap > 0.5) ambient *= texture2D(uLightmap, vTexCoord).rgb;\n"
+	"    if (uUseLightmap > 0.5) ambient *= texture2D(uLightmap, vLightmapCoord).rgb;\n"
 	"    if (uUseEnvironmentMap > 0.5)\n"
 	"    {\n"
 	"        vec3 reflected = textureCube(uEnvironmentMap, reflect(-V, N)).rgb;\n"
