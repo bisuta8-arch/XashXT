@@ -1179,6 +1179,8 @@ void R_DrawTextureChains( void )
 	else
 	{
 		pglDisable( GL_BLEND );
+		pglDepthMask( GL_TRUE );
+		pglDepthFunc( GL_LEQUAL );
 		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
 	}
 
@@ -1218,7 +1220,7 @@ void R_DrawTextureChains( void )
 		pglDisable( GL_POLYGON_OFFSET_FILL );
 		pglBlendFunc( R_OVERBRIGHT_SFACTOR(), GL_SRC_COLOR );
 
-		if( worldmodel->lightdata && !r_fullbright->value )
+		if( worldmodel->lightdata && !r_fullbright->value && !R_PBR_Enabled() )
 		{
 			pglEnable( GL_BLEND );
 			pglDepthFunc( GL_EQUAL );
@@ -1232,7 +1234,7 @@ void R_DrawTextureChains( void )
 		}
 	}
 
-	if( worldmodel->lightdata && !r_fullbright->value )
+	if( worldmodel->lightdata && !r_fullbright->value && !R_PBR_Enabled() )
 	{
 		pglDisable( GL_BLEND );
 		pglDepthMask( GL_TRUE );
