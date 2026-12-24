@@ -3257,7 +3257,24 @@ StudioDrawMeshes
 */
 void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short *pskinref, StudioPassMode drawPass )
 {
-	bool usePBR = ( drawPass == STUDIO_PASS_NORMAL && R_PBR_Enabled() );
+	bool usePBR = ( drawPass == STUDIO_PASS_NORMAL && R_PBR_Enabled() &&
+		m_iRenderMode == kRenderNormal &&
+		m_pCurrentEntity->curstate.rendermode == kRenderNormal &&
+		!( m_nForceFaceFlags & STUDIO_NF_CHROME ) );
+
+	// Keep the classic path for a model containing transparent or additive
+	// meshes; the initial PBR pass only supports fully opaque studio models.
+	if( usePBR )
+	{
+		for( int i = 0; i < m_pSubModel->nummesh; i++ )
+		{
+			mstudiomesh_t *pmesh = (mstudiomesh_t *)((byte *)m_pStudioHeader + m_pSubModel->meshindex) + i;
+			int faceFlags = ptexture[pskinref[pmesh->skinref]].flags;
+			if( faceFlags & ( STUDIO_NF_TRANSPARENT | STUDIO_NF_ADDITIVE ) )
+				usePBR = false;
+		}
+	}
+
 	if( usePBR )
 	{
 		pglColor4ub( 255, 255, 255, 255 );
