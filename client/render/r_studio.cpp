@@ -3242,6 +3242,13 @@ StudioDrawMeshes
 */
 void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short *pskinref, StudioPassMode drawPass )
 {
+	bool usePBR = ( drawPass == STUDIO_PASS_NORMAL && R_PBR_Enabled() );
+	if( usePBR )
+	{
+		pglColor4ub( 255, 255, 255, 255 );
+		R_PBR_Bind( false );
+	}
+
 	if( drawPass == STUDIO_PASS_AMBIENT )
 		pglDisable( GL_TEXTURE_2D );
 
@@ -3255,6 +3262,7 @@ void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short
 		float s = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].width;
 		float t = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].height;
 		int nDrawFlags = MESH_NONORMALS;
+		if( usePBR ) nDrawFlags &= ~MESH_NONORMALS;
 
 		// check bounds
 		if( ptexture[pskinref[pmesh->skinref]].index < 0 || ptexture[pskinref[pmesh->skinref]].index > MAX_TEXTURES )
@@ -3373,22 +3381,27 @@ void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short
 			if( m_iRenderMode == kRenderTransColor )
 				nDrawFlags |= MESH_COLOR_ENTITY;
 
-			if( !FBitSet( nDrawFlags, MESH_COLOR_ENTITY ))
+			if( usePBR )
 			{
-				if( iRenderMode == kRenderNormal || iRenderMode == kRenderTransAlpha || iRenderMode == kRenderTransTexture )
-					nDrawFlags |= MESH_COLOR_LIGHTING;
+				nDrawFlags |= MESH_NOCOLORS;
 			}
-
-			if( nFaceFlags & STUDIO_NF_FULLBRIGHT )
+			else
 			{
-				nDrawFlags &= ~MESH_COLOR_LIGHTING;
+				if( !FBitSet( nDrawFlags, MESH_COLOR_ENTITY ))
+				{
+					if( iRenderMode == kRenderNormal || iRenderMode == kRenderTransAlpha || iRenderMode == kRenderTransTexture )
+						nDrawFlags |= MESH_COLOR_LIGHTING;
+				}
+
+				if( nFaceFlags & STUDIO_NF_FULLBRIGHT )
+					nDrawFlags &= ~MESH_COLOR_LIGHTING;
+
+				if( iRenderMode != kRenderTransAlpha && iRenderMode != kRenderNormal )
+					nDrawFlags |= MESH_ALPHA_ENTITY;
+
+				R_SetupOverbright( true );
 			}
-
-			if( iRenderMode != kRenderTransAlpha && iRenderMode != kRenderNormal )
-				nDrawFlags |= MESH_ALPHA_ENTITY;
-
 			StudioSetRenderMode( iRenderMode );
-			R_SetupOverbright( true );
                     }
 
 		StudioDrawMesh( ptricmds, s, t, nDrawFlags, nFaceFlags );
@@ -3407,12 +3420,16 @@ void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short
 		}
 		else if( drawPass == STUDIO_PASS_NORMAL )
 		{
-			R_SetupOverbright( false );
+			if( !usePBR )
+				R_SetupOverbright( false );
 		}
 	}
 
 	if( drawPass == STUDIO_PASS_AMBIENT )
 		pglEnable( GL_TEXTURE_2D );
+
+	if( usePBR )
+		R_PBR_Unbind();
 }
 
 /*
@@ -3466,13 +3483,11 @@ void CStudioModelRenderer::StudioDrawPoints( void )
 		return;
 	}
 
-	if( m_nForceFaceFlags & STUDIO_NF_CHROME )
-	{
-		scale = 1.0f + m_pCurrentEntity->curstate.renderamt * (1.0f / 255.0f);
+	for( int i = 0; i < m_pSubModel->numnorms && m_fRebuildCache; i++ )
+		m_norms[i] = m_pbonetransform[pnormbone[i]].VectorRotate( pstudionorms[i] );
 
-		for( int i = 0; i < m_pSubModel->numnorms && m_fRebuildCache; i++ )
-			m_norms[i] = m_pbonetransform[pnormbone[i]].VectorRotate( pstudionorms[i] );
-	}
+	if( m_nForceFaceFlags & STUDIO_NF_CHROME )
+		scale = 1.0f + m_pCurrentEntity->curstate.renderamt * (1.0f / 255.0f);
 
 	Vector *lv = m_lightvalues;
 
