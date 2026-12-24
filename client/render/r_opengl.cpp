@@ -825,6 +825,19 @@ static bool GL_InitGLSL120PBR( void )
 		return false;
 	}
 
+	// The PBR fragment shader currently uses nine texture samplers.
+	// Check the fragment-stage limit separately from fixed-function texture units.
+	{
+		GLint maxFragmentTextureUnits = 0;
+		pglGetIntegerv( GL_MAX_TEXTURE_IMAGE_UNITS_ARB, &maxFragmentTextureUnits );
+		if( maxFragmentTextureUnits < 9 )
+		{
+			ALERT( at_warning, "r_glsl120: PBR requires 9 fragment texture units; hardware reports %d.\n",
+				maxFragmentTextureUnits );
+			return false;
+		}
+	}
+
 	version = (const char *)pglGetString( 0x8B8C ); // GL_SHADING_LANGUAGE_VERSION
 	if( !version || sscanf( version, "%d.%d", &major, &minor ) != 2 ||
 		( major < 1 || ( major == 1 && minor < 20 )))
