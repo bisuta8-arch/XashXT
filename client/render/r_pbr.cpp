@@ -9,10 +9,19 @@
 #include "vector.h"
 #include "cdll_int.h"
 #include "render_api.h"
-#include "enginecallback.h"
 #include "cvardef.h"
 #include "alert.h"
+
+/* The client DLL uses an integer HSPRITE handle, not the GDI handle type. */
+#ifdef _WIN32
+#ifndef NOGDI
+#define NOGDI
+#endif
+#endif
 #include "r_local.h"
+
+/* Include engine callback macros only after Windows SDK headers. */
+#include "enginecallback.h"
 
 extern void ALERT( ALERT_TYPE level, char *szFmt, ... );
 #include "r_pbr.h"
