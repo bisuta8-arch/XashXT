@@ -16,6 +16,7 @@ GNU General Public License for more details.
 #include "hud.h"
 #include "utils.h"
 #include "r_local.h"
+#include "r_pbr.h"
 #include "com_model.h"
 #include "r_studioint.h"
 #include "pm_movevars.h"
