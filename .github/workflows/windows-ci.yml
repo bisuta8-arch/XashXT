@@ -86,3 +86,32 @@ jobs:
             throw "client/client.dsp does not include render/r_pbr.cpp"
           }
           Write-Host "Legacy Win32 client project contains r_pbr.cpp."
+
+  msvc-x86-full-build:
+    name: MSVC 2022 Win32 full DLL build
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC x86 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Build client.dll and server.dll
+        shell: pwsh
+        run: |
+          msbuild XashXT-Win32.sln /m /p:Configuration=Release /p:Platform=Win32 /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) {
+            throw "Full Win32 x86 build failed (exit code $LASTEXITCODE)"
+          }
+
+      - name: Upload Win32 DLL artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: xashxt-win32-x86-dlls
+          path: |
+            temp/client/!release/client.dll
+            temp/server/!release/server.dll
+          if-no-files-found: error
