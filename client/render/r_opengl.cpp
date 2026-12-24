@@ -832,7 +832,7 @@ static bool GL_InitGLSL120PBR( void )
 
 		if( maxFragmentTextureUnits < 6 || maxTextureCoords < 6 || maxTextureUnits < 6 )
 		{
-			ALERT( at_warning, "r_glsl120: PBR requires 6 texture units (fragment: %d, coords: %d, fixed-function: %d).\\n",
+			ALERT( at_warning, "r_glsl120: PBR requires 6 texture units (fragment: %d, coords: %d, fixed-function: %d).\n",
 				maxFragmentTextureUnits, maxTextureCoords, maxTextureUnits );
 			return false;
 		}
