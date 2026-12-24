@@ -1115,6 +1115,7 @@ void R_RenderBrushPoly( msurface_t *fa, qboolean zpass )
 		pglNormal3fv( fa->plane->normal );
 		if( useLightmap )
 			GL_Bind( GL_TEXTURE1, tr.lightmapTextures[fa->lightmaptexturenum] );
+		GL_Bind( GL_TEXTURE0, t->gl_texturenum );
 		R_PBR_Bind( useLightmap );
 	}
 	DrawGLPoly( fa->polys, 0.0f, 0.0f, usePBR );
