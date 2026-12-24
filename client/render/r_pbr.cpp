@@ -186,7 +186,7 @@ bool R_PBR_Init( void )
     }
 
     // Albedo, lightmap, metallic/roughness, AO and emissive use units 0..4.
-    pglGetIntegerv( GL_MAX_TEXTURE_UNITS_ARB, &maxTextureUnits );
+    pglGetIntegerv( GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS_ARB, &maxTextureUnits );
     if( maxTextureUnits < 5 )
     {
         ALERT( at_console, "PBR: at least five texture units are required; using classic renderer.\n" );
