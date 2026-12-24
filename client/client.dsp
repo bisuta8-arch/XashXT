@@ -265,6 +265,10 @@ SOURCE=.\render\r_opengl.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\render\r_pbr.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\render\r_particle.cpp
 # End Source File
 # Begin Source File
