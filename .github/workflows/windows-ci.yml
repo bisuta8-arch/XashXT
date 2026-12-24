@@ -33,7 +33,13 @@ jobs:
       - name: Compile-check PBR renderer translation units
         shell: pwsh
         run: |
+          # common/port.h includes dlfcn.h unconditionally even though this
+          # Windows renderer path does not use the POSIX dynamic-loader API.
+          New-Item -ItemType Directory -Force "ci-compat" | Out-Null
+          Set-Content -Path "ci-compat/dlfcn.h" -Value "" -NoNewline
+
           $includeArgs = @(
+            "/Ici-compat",
             "/Iclient",
             "/Iclient/render",
             "/Iengine",
