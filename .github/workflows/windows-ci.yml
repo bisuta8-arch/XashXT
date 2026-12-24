@@ -1,0 +1,81 @@
+name: Windows CI
+
+on:
+  push:
+    branches:
+      - master
+      - feature/pbr-glsl-foundation
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  msvc-x86-source-check:
+    name: MSVC x86 renderer compile check
+    runs-on: windows-2022
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC x86 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      # The repository currently contains Visual C++ 6.0 .dsp projects.
+      # VS 2022 MSBuild cannot build those project files directly, so this
+      # job syntax-compiles the renderer translation units changed for PBR.
+      - name: Compile-check PBR renderer translation units
+        shell: pwsh
+        run: |
+          $includeArgs = @(
+            "/Iclient",
+            "/Iclient/render",
+            "/Iengine",
+            "/Icommon",
+            "/Igame_shared",
+            "/Icommon/vgui"
+          )
+
+          $compilerArgs = @(
+            "/nologo",
+            "/Zs",
+            "/TP",
+            "/DWIN32",
+            "/D_WINDOWS",
+            "/DCLIENT_DLL",
+            "/DNDEBUG"
+          ) + $includeArgs
+
+          $sources = @(
+            "client/render/r_pbr.cpp",
+            "client/render/r_surf.cpp",
+            "client/render/r_studio.cpp"
+          )
+
+          foreach ($source in $sources) {
+            if (-not (Test-Path $source)) {
+              throw "Required source file not found: $source"
+            }
+
+            Write-Host "::group::MSVC syntax check: $source"
+            & cl.exe @compilerArgs $source
+            if ($LASTEXITCODE -ne 0) {
+              throw "MSVC syntax check failed for $source (exit code $LASTEXITCODE)"
+            }
+            Write-Host "::endgroup::"
+          }
+
+      - name: Verify legacy client project includes PBR source
+        shell: pwsh
+        run: |
+          $project = Get-Content "client/client.dsp" -Raw
+          if ($project -notmatch '(?m)^SOURCE=.*\\r_pbr\.cpp$') {
+            throw "client/client.dsp does not include render/r_pbr.cpp"
+          }
+          Write-Host "Legacy Win32 client project contains r_pbr.cpp."
