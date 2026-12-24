@@ -4,26 +4,15 @@
  *
  * This file is part of XashXT and is distributed under the GNU GPL v3 or later.
  */
-#include "port.h"
-#include "wrect.h"
-#include "vector.h"
-#include "cdll_int.h"
-#include "render_api.h"
-#include "cvardef.h"
-#include "alert.h"
-
-/* The client DLL uses an integer HSPRITE handle, not the GDI handle type. */
 #ifdef _WIN32
 #ifndef NOGDI
 #define NOGDI
 #endif
 #endif
+
+#include "hud.h"
+#include "utils.h"
 #include "r_local.h"
-
-/* Include engine callback macros only after Windows SDK headers. */
-#include "enginecallback.h"
-
-extern void ALERT( ALERT_TYPE level, char *szFmt, ... );
 #include "r_pbr.h"
 
 #define GL_VERTEX_SHADER_ARB             0x8B31
