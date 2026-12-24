@@ -4,6 +4,7 @@
  *
  * This file is part of XashXT and is distributed under the GNU GPL v3 or later.
  */
+#include "hud.h"
 #include "r_local.h"
 #include "r_pbr.h"
 
