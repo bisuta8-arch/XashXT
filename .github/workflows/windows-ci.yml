@@ -82,7 +82,7 @@ jobs:
         shell: pwsh
         run: |
           $project = Get-Content "client/client.dsp" -Raw
-          if ($project -notmatch '(?m)^SOURCE=.*\r_pbr\.cpp$') {
+          if ($project -notmatch '(?im)^\s*SOURCE=.*r_pbr\.cpp') {
             throw "client/client.dsp does not include render/r_pbr.cpp"
           }
           Write-Host "Legacy Win32 client project contains r_pbr.cpp."
