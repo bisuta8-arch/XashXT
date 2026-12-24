@@ -3384,7 +3384,10 @@ void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short
 
 			if( usePBR )
 			{
-				nDrawFlags |= MESH_NOCOLORS;
+				if( nFaceFlags & STUDIO_NF_FULLBRIGHT )
+					nDrawFlags |= MESH_NOCOLORS;
+				else
+					nDrawFlags |= MESH_COLOR_LIGHTING;
 			}
 			else
 			{
@@ -3484,7 +3487,7 @@ void CStudioModelRenderer::StudioDrawPoints( void )
 		return;
 	}
 
-	for( int i = 0; i < m_pSubModel->numnorms && m_fRebuildCache; i++ )
+	for( int i = 0; i < m_pSubModel->numnorms && ( m_fRebuildCache || R_PBR_Enabled() ); i++ )
 		m_norms[i] = m_pbonetransform[pnormbone[i]].VectorRotate( pstudionorms[i] );
 
 	if( m_nForceFaceFlags & STUDIO_NF_CHROME )
