@@ -819,15 +819,21 @@ static bool GL_InitGLSL120PBR( void )
 		return false;
 	}
 
-	// The packed PBR material layout uses six texture samplers.
-	// Check the fragment-stage limit separately from fixed-function texture units.
+	// The PBR material layout uses six texture samplers.
+	// Check fragment samplers and the texture-unit limits used by the engine.
 	{
 		GLint maxFragmentTextureUnits = 0;
+		GLint maxTextureCoords = 0;
+		GLint maxTextureUnits = 0;
+
 		pglGetIntegerv( GL_MAX_TEXTURE_IMAGE_UNITS_ARB, &maxFragmentTextureUnits );
-		if( maxFragmentTextureUnits < 6 )
+		pglGetIntegerv( GL_MAX_TEXTURE_COORDS_ARB, &maxTextureCoords );
+		pglGetIntegerv( GL_MAX_TEXTURE_UNITS_ARB, &maxTextureUnits );
+
+		if( maxFragmentTextureUnits < 6 || maxTextureCoords < 6 || maxTextureUnits < 6 )
 		{
-			ALERT( at_warning, "r_glsl120: PBR requires 6 fragment texture units; hardware reports %d.\n",
-				maxFragmentTextureUnits );
+			ALERT( at_warning, "r_glsl120: PBR requires 6 texture units (fragment: %d, coords: %d, fixed-function: %d).\\n",
+				maxFragmentTextureUnits, maxTextureCoords, maxTextureUnits );
 			return false;
 		}
 	}
