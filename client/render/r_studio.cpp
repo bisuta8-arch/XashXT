@@ -3398,10 +3398,10 @@ void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short
 
 				if( iRenderMode != kRenderTransAlpha && iRenderMode != kRenderNormal )
 					nDrawFlags |= MESH_ALPHA_ENTITY;
-
-				R_SetupOverbright( true );
 			}
 			StudioSetRenderMode( iRenderMode );
+			if( !usePBR )
+				R_SetupOverbright( true );
                     }
 
 		StudioDrawMesh( ptricmds, s, t, nDrawFlags, nFaceFlags );
