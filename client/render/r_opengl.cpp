@@ -640,6 +640,167 @@ static void GL_CompileFragmentProgram( const char *source, size_t source_size, u
 	pglDisable( GL_FRAGMENT_PROGRAM_ARB );
 }
 
+/*
+ * GLSL 1.20 PBR foundation.
+ * This program is compiled on request; material binding and draw integration
+ * are added by the subsequent renderer stages.
+ */
+static const char glsl120_pbr_vertex[] =
+	"#version 120\n"
+	"varying vec3 vNormal;\n"
+	"varying vec2 vTexCoord;\n"
+	"void main()\n"
+	"{\n"
+	"    gl_Position = ftransform();\n"
+	"    vTexCoord = gl_MultiTexCoord0.st;\n"
+	"    vNormal = normalize(gl_NormalMatrix * gl_Normal);\n"
+	"}\n";
+
+static const char glsl120_pbr_fragment[] =
+	"#version 120\n"
+	"uniform sampler2D uAlbedoMap;\n"
+	"uniform vec3 uBaseColor;\n"
+	"uniform vec3 uLightDirection;\n"
+	"uniform vec3 uLightColor;\n"
+	"uniform vec3 uCameraDirection;\n"
+	"uniform float uMetallic;\n"
+	"uniform float uRoughness;\n"
+	"varying vec3 vNormal;\n"
+	"varying vec2 vTexCoord;\n"
+	"const float PI = 3.14159265359;\n"
+	"void main()\n"
+	"{\n"
+	"    vec3 N = normalize(vNormal);\n"
+	"    vec3 L = normalize(uLightDirection);\n"
+	"    vec3 V = normalize(uCameraDirection);\n"
+	"    vec3 H = normalize(L + V);\n"
+	"    vec3 albedo = texture2D(uAlbedoMap, vTexCoord).rgb * uBaseColor;\n"
+	"    float metallic = clamp(uMetallic, 0.0, 1.0);\n"
+	"    float roughness = clamp(uRoughness, 0.04, 1.0);\n"
+	"    float NdotL = max(dot(N, L), 0.0);\n"
+	"    float NdotV = max(dot(N, V), 0.001);\n"
+	"    float NdotH = max(dot(N, H), 0.0);\n"
+	"    float VdotH = max(dot(V, H), 0.0);\n"
+	"    float a = roughness * roughness;\n"
+	"    float a2 = a * a;\n"
+	"    float d = NdotH * NdotH * (a2 - 1.0) + 1.0;\n"
+	"    float D = a2 / max(PI * d * d, 0.0001);\n"
+	"    float k = (roughness + 1.0) * (roughness + 1.0) / 8.0;\n"
+	"    float Gv = NdotV / (NdotV * (1.0 - k) + k);\n"
+	"    float Gl = NdotL / (NdotL * (1.0 - k) + k);\n"
+	"    vec3 F0 = mix(vec3(0.04), albedo, metallic);\n"
+	"    vec3 F = F0 + (1.0 - F0) * pow(1.0 - VdotH, 5.0);\n"
+	"    vec3 specular = (D * Gv * Gl * F) / max(4.0 * NdotV * NdotL, 0.001);\n"
+	"    vec3 diffuse = (1.0 - F) * (1.0 - metallic) * albedo / PI;\n"
+	"    vec3 color = (diffuse + specular) * uLightColor * NdotL;\n"
+	"    gl_FragColor = vec4(color, 1.0);\n"
+	"}\n";
+
+static bool GL_CompileGLSLShader( GLenum type, const char *source, GLhandleARB *shader )
+{
+	GLint compiled = 0;
+	GLint logLength = 0;
+	GLcharARB log[1024];
+
+	*shader = pglCreateShaderObjectARB( type );
+	if( !*shader ) return false;
+
+	pglShaderSourceARB( *shader, 1, (const GLcharARB **)&source, NULL );
+	pglCompileShaderARB( *shader );
+	pglGetObjectParameterivARB( *shader, GL_OBJECT_COMPILE_STATUS_ARB, &compiled );
+
+	if( !compiled )
+	{
+		pglGetObjectParameterivARB( *shader, GL_OBJECT_INFO_LOG_LENGTH_ARB, &logLength );
+		if( logLength > 1 )
+		{
+			GLsizei written = 0;
+			pglGetInfoLogARB( *shader, sizeof( log ), &written, log );
+			log[sizeof( log ) - 1] = '\\0';
+			ALERT( at_warning, "GLSL 1.20 shader compilation failed: %s\\n", log );
+		}
+		pglDeleteObjectARB( *shader );
+		*shader = 0;
+		return false;
+	}
+
+	return true;
+}
+
+static bool GL_InitGLSL120PBR( void )
+{
+	const char *version;
+	int major = 0, minor = 0;
+	GLhandleARB vertex = 0, fragment = 0, program = 0;
+	GLint linked = 0;
+
+	if( !r_glsl120 || r_glsl120->value == 0.0f )
+		return false;
+
+	if( !GL_Support( R_SHADER_OBJECTS_EXT ) ||
+		!GL_Support( R_SHADER_GLSL100_EXT ) ||
+		!GL_Support( R_VERTEX_SHADER_EXT ) ||
+		!GL_Support( R_FRAGMENT_SHADER_EXT ))
+	{
+		ALERT( at_warning, "r_glsl120: GLSL shader extensions are unavailable.\\n" );
+		return false;
+	}
+
+	version = (const char *)pglGetString( 0x8B8C ); // GL_SHADING_LANGUAGE_VERSION
+	if( !version || sscanf( version, "%d.%d", &major, &minor ) != 2 ||
+		( major < 1 || ( major == 1 && minor < 20 )))
+	{
+		ALERT( at_warning, "r_glsl120: GLSL 1.20 is not supported (reported: %s).\\n",
+			version ? version : "unknown" );
+		return false;
+	}
+
+	if( !GL_CompileGLSLShader( GL_VERTEX_SHADER_ARB, glsl120_pbr_vertex, &vertex ))
+		return false;
+
+	if( !GL_CompileGLSLShader( GL_FRAGMENT_SHADER_ARB, glsl120_pbr_fragment, &fragment ))
+	{
+		pglDeleteObjectARB( vertex );
+		return false;
+	}
+
+	program = pglCreateProgramObjectARB();
+	if( !program )
+	{
+		pglDeleteObjectARB( vertex );
+		pglDeleteObjectARB( fragment );
+		return false;
+	}
+
+	pglAttachObjectARB( program, vertex );
+	pglAttachObjectARB( program, fragment );
+	pglLinkProgramARB( program );
+	pglGetObjectParameterivARB( program, GL_OBJECT_LINK_STATUS_ARB, &linked );
+
+	pglDeleteObjectARB( vertex );
+	pglDeleteObjectARB( fragment );
+
+	if( !linked )
+	{
+		GLint logLength = 0;
+		GLcharARB log[1024];
+		pglGetObjectParameterivARB( program, GL_OBJECT_INFO_LOG_LENGTH_ARB, &logLength );
+		if( logLength > 1 )
+		{
+			GLsizei written = 0;
+			pglGetInfoLogARB( program, sizeof( log ), &written, log );
+			log[sizeof( log ) - 1] = '\\0';
+			ALERT( at_warning, "GLSL 1.20 PBR program link failed: %s\\n", log );
+		}
+		pglDeleteObjectARB( program );
+		return false;
+	}
+
+	cg.glsl120_pbr = program;
+	ALERT( at_console, "GLSL 1.20 PBR foundation compiled successfully.\\n" );
+	return true;
+}
+
 static void GL_InitPrograms( void )
 {
 	memset( &cg, 0, sizeof( cg ));
@@ -655,6 +816,8 @@ static void GL_InitPrograms( void )
 		GL_CompileFragmentProgram( fp_decal2_source, sizeof( fp_decal2_source ) - 1, &cg.decal2_shader );
 		GL_CompileFragmentProgram( fp_decal3_source, sizeof( fp_decal3_source ) - 1, &cg.decal3_shader );
 	}
+
+	GL_InitGLSL120PBR();
 }
 
 static void GL_FreePorgrams( void )
@@ -667,6 +830,10 @@ static void GL_FreePorgrams( void )
 	if( cg.decal1_shader ) pglDeleteProgramsARB( 1, &cg.decal1_shader );
 	if( cg.decal2_shader ) pglDeleteProgramsARB( 1, &cg.decal2_shader );
 	if( cg.decal3_shader ) pglDeleteProgramsARB( 1, &cg.decal3_shader );
+	if( cg.glsl120_pbr ) pglDeleteObjectARB( cg.glsl120_pbr );
+	cg.glsl120_pbr = 0;
+	if( GL_Support( R_SHADER_OBJECTS_EXT ) && pglUseProgramObjectARB )
+		pglUseProgramObjectARB( 0 );
 }
 
 void R_CreateSpotLightTexture( void )
