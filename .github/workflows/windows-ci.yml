@@ -55,7 +55,8 @@ jobs:
             "/DWIN32",
             "/D_WINDOWS",
             "/DCLIENT_DLL",
-            "/DNDEBUG"
+            "/DNDEBUG",
+            "/DNOGDI"
           ) + $includeArgs
 
           $sources = @(
