@@ -1109,17 +1109,17 @@ void R_RenderBrushPoly( msurface_t *fa, qboolean zpass )
 	if( is_mirror ) R_BeginDrawMirror( fa );
 	if( is_screen || is_cinema ) R_BeginDrawScreen( fa );
 
-	bool usePBR = R_PBR_Enabled() && !zpass && !draw_mirror && !draw_screen && !is_mirror && !is_screen && !is_cinema;
+	bool usePBR = R_PBR_Enabled() && !r_lightmap->value && !zpass && !draw_mirror && !draw_screen && !is_mirror && !is_screen && !is_cinema;
 	if( usePBR )
 	{
-		bool useLightmap = worldmodel->lightdata && !r_fullbright->value && fa->lightmaptexturenum >= 0;
+		bool useLightmap = worldmodel->lightdata && !r_fullbright->value && fa->lightmaptexturenum >= 0 && GL_Support( R_ARB_MULTITEXTURE );
 		pglNormal3fv( fa->plane->normal );
 		if( useLightmap )
 			GL_Bind( GL_TEXTURE1, tr.lightmapTextures[fa->lightmaptexturenum] );
 		GL_Bind( GL_TEXTURE0, t->gl_texturenum );
 		R_PBR_Bind( useLightmap );
 	}
-	DrawGLPoly( fa->polys, 0.0f, 0.0f, usePBR );
+	DrawGLPoly( fa->polys, 0.0f, 0.0f, usePBR && useLightmap );
 	if( usePBR )
 	{
 		R_PBR_Unbind();
@@ -1169,7 +1169,7 @@ void R_DrawTextureChains( void )
 
 	pglDisable( GL_ALPHA_TEST );
 
-	if( worldmodel->lightdata && !r_fullbright->value && !R_PBR_Enabled() )
+	if( worldmodel->lightdata && !r_fullbright->value && !( R_PBR_Enabled() && !r_lightmap->value ) )
 	{
 		pglEnable( GL_BLEND );
 		pglDepthMask( GL_FALSE );
@@ -1201,11 +1201,11 @@ void R_DrawTextureChains( void )
 
 		for( ; s != NULL; s = s->texturechain )
 		{
-			if( !r_lightmap->value || r_fullbright->value || R_PBR_Enabled() )
+			if( !r_lightmap->value || r_fullbright->value || ( R_PBR_Enabled() && !r_lightmap->value ) )
 				R_RenderBrushPoly( s, false );
 		}
 
-		if( !worldmodel->lightdata || r_fullbright->value || R_PBR_Enabled() )
+		if( !worldmodel->lightdata || r_fullbright->value || ( R_PBR_Enabled() && !r_lightmap->value ) )
 		{
 			pglEnable( GL_BLEND );
 			pglDepthMask( GL_FALSE );
@@ -1221,7 +1221,7 @@ void R_DrawTextureChains( void )
 		pglDisable( GL_POLYGON_OFFSET_FILL );
 		pglBlendFunc( R_OVERBRIGHT_SFACTOR(), GL_SRC_COLOR );
 
-		if( worldmodel->lightdata && !r_fullbright->value && !R_PBR_Enabled() )
+		if( worldmodel->lightdata && !r_fullbright->value && !( R_PBR_Enabled() && !r_lightmap->value ) )
 		{
 			pglEnable( GL_BLEND );
 			pglDepthFunc( GL_EQUAL );
@@ -1235,7 +1235,7 @@ void R_DrawTextureChains( void )
 		}
 	}
 
-	if( worldmodel->lightdata && !r_fullbright->value && !R_PBR_Enabled() )
+	if( worldmodel->lightdata && !r_fullbright->value && !( R_PBR_Enabled() && !r_lightmap->value ) )
 	{
 		pglDisable( GL_BLEND );
 		pglDepthMask( GL_TRUE );
