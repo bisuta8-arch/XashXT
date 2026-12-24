@@ -13,6 +13,20 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 */
 
+#ifdef _WIN32
+/*
+ * The Windows SDK may declare its own HSPRITE handle. Rename that SDK
+ * identifier while Windows headers are parsed; XashXT's client API uses
+ * HSPRITE as an integer handle in cdll_int.h.
+ */
+#ifndef NOGDI
+#define NOGDI
+#endif
+#define HSPRITE HSPRITE_GDI
+#include <windows.h>
+#undef HSPRITE
+#endif
+
 #include "hud.h"
 #include "utils.h"
 #include "r_local.h"
