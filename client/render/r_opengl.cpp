@@ -19,6 +19,7 @@ GNU General Public License for more details.
 #include "utils.h"
 #include "r_local.h"
 #include "r_programs.h"
+#include "r_pbr.h"
 #include "r_particle.h"
 #include "r_weather.h"
 #include "mathlib.h"
@@ -855,6 +856,7 @@ bool R_Init( void )
 	GL_SetDefaultState();
 	GL_InitExtensions();
 	GL_InitPrograms();
+	R_PBR_Init();
 	GL_InitTextures();
 
 	R_InitWeather();
@@ -894,6 +896,7 @@ void R_Shutdown( void )
 	}
 
 	R_FreeCinematics();
+	R_PBR_Shutdown();
 	GL_FreePorgrams();
 	R_ResetWeather();
 
