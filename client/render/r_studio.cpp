@@ -3262,15 +3262,15 @@ void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short
 		m_pCurrentEntity->curstate.rendermode == kRenderNormal &&
 		!( m_nForceFaceFlags & STUDIO_NF_CHROME ) );
 
-	// Keep the classic path for a model containing transparent or additive
-	// meshes; the initial PBR pass only supports fully opaque studio models.
+	// Keep the classic path for models using transparency, additive blending,
+	// or chrome mapping; the initial PBR pass supports opaque non-chrome meshes only.
 	if( usePBR )
 	{
 		for( int i = 0; i < m_pSubModel->nummesh; i++ )
 		{
 			mstudiomesh_t *pmesh = (mstudiomesh_t *)((byte *)m_pStudioHeader + m_pSubModel->meshindex) + i;
 			int faceFlags = ptexture[pskinref[pmesh->skinref]].flags;
-			if( faceFlags & ( STUDIO_NF_TRANSPARENT | STUDIO_NF_ADDITIVE ) )
+			if( faceFlags & ( STUDIO_NF_TRANSPARENT | STUDIO_NF_ADDITIVE | STUDIO_NF_CHROME ) )
 				usePBR = false;
 		}
 	}
