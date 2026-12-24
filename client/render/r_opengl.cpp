@@ -782,6 +782,27 @@ static bool GL_CompileGLSLShader( GLenum type, const char *source, GLhandleARB *
 	return true;
 }
 
+static void GL_SetPBRSampler( GLhandleARB program, const char *name, GLint unit )
+{
+	GLint location = pglGetUniformLocationARB( program, (const GLcharARB *)name );
+	if( location >= 0 ) pglUniform1iARB( location, unit );
+}
+
+static void GL_InitPBRSamplers( GLhandleARB program )
+{
+	pglUseProgramObjectARB( program );
+	GL_SetPBRSampler( program, "uAlbedoMap", 0 );
+	GL_SetPBRSampler( program, "uNormalMap", 1 );
+	GL_SetPBRSampler( program, "uMetallicMap", 2 );
+	GL_SetPBRSampler( program, "uRoughnessMap", 3 );
+	GL_SetPBRSampler( program, "uAOMap", 4 );
+	GL_SetPBRSampler( program, "uSpecularMap", 5 );
+	GL_SetPBRSampler( program, "uLightmap", 6 );
+	GL_SetPBRSampler( program, "uEmissiveMap", 7 );
+	GL_SetPBRSampler( program, "uEnvironmentMap", 8 );
+	pglUseProgramObjectARB( 0 );
+}
+
 static bool GL_InitGLSL120PBR( void )
 {
 	const char *version;
@@ -851,6 +872,7 @@ static bool GL_InitGLSL120PBR( void )
 		return false;
 	}
 
+	GL_InitPBRSamplers( program );
 	cg.glsl120_pbr = program;
 	ALERT( at_console, "GLSL 1.20 PBR foundation compiled successfully.\n" );
 	return true;
