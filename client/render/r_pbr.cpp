@@ -279,7 +279,15 @@ void R_PBR_Bind( bool useLightmap )
     if( uAOLocation >= 0 ) pglUniform1iARB( uAOLocation, 3 );
     if( uEmissiveLocation >= 0 ) pglUniform1iARB( uEmissiveLocation, 4 );
     if( uUseLightmapLocation >= 0 ) pglUniform1fARB( uUseLightmapLocation, useLightmap ? 1.0f : 0.0f );
-    if( uLightDirectionLocation >= 0 ) pglUniform3fARB( uLightDirectionLocation, 0.35f, 0.55f, 0.76f );
+    if( uLightDirectionLocation >= 0 )
+    {
+        // The shader evaluates lighting in view space; keep the sun direction fixed in world space.
+        const Vector lightDirection( 0.35f, 0.55f, 0.76f );
+        pglUniform3fARB( uLightDirectionLocation,
+            DotProduct( lightDirection, RI.vright ),
+            DotProduct( lightDirection, RI.vup ),
+            -DotProduct( lightDirection, RI.vforward ) );
+    }
     if( uLightColorLocation >= 0 ) pglUniform3fARB( uLightColorLocation, 0.75f, 0.75f, 0.75f );
     if( uAmbientColorLocation >= 0 ) pglUniform3fARB( uAmbientColorLocation, 0.18f, 0.18f, 0.18f );
     if( uMetallicLocation >= 0 ) pglUniform1fARB( uMetallicLocation, 0.0f );
