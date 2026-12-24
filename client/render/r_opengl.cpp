@@ -22,6 +22,7 @@ GNU General Public License for more details.
 #include "r_particle.h"
 #include "r_weather.h"
 #include "mathlib.h"
+#include <stdio.h>
 
 //#define EXTERNAL_SPOTLIGHT_TEXTURE	// use external spotlight texture instead of auto-generated texture
 
@@ -705,7 +706,8 @@ static bool GL_CompileGLSLShader( GLenum type, const char *source, GLhandleARB *
 	*shader = pglCreateShaderObjectARB( type );
 	if( !*shader ) return false;
 
-	pglShaderSourceARB( *shader, 1, (const GLcharARB **)&source, NULL );
+	const GLcharARB *shaderSource = (const GLcharARB *)source;
+	pglShaderSourceARB( *shader, 1, &shaderSource, NULL );
 	pglCompileShaderARB( *shader );
 	pglGetObjectParameterivARB( *shader, GL_OBJECT_COMPILE_STATUS_ARB, &compiled );
 
@@ -716,8 +718,8 @@ static bool GL_CompileGLSLShader( GLenum type, const char *source, GLhandleARB *
 		{
 			GLsizei written = 0;
 			pglGetInfoLogARB( *shader, sizeof( log ), &written, log );
-			log[sizeof( log ) - 1] = '\\0';
-			ALERT( at_warning, "GLSL 1.20 shader compilation failed: %s\\n", log );
+			log[sizeof( log ) - 1] = '\0';
+			ALERT( at_warning, "GLSL 1.20 shader compilation failed: %s\n", log );
 		}
 		pglDeleteObjectARB( *shader );
 		*shader = 0;
@@ -742,7 +744,7 @@ static bool GL_InitGLSL120PBR( void )
 		!GL_Support( R_VERTEX_SHADER_EXT ) ||
 		!GL_Support( R_FRAGMENT_SHADER_EXT ))
 	{
-		ALERT( at_warning, "r_glsl120: GLSL shader extensions are unavailable.\\n" );
+		ALERT( at_warning, "r_glsl120: GLSL shader extensions are unavailable.\n" );
 		return false;
 	}
 
@@ -750,7 +752,7 @@ static bool GL_InitGLSL120PBR( void )
 	if( !version || sscanf( version, "%d.%d", &major, &minor ) != 2 ||
 		( major < 1 || ( major == 1 && minor < 20 )))
 	{
-		ALERT( at_warning, "r_glsl120: GLSL 1.20 is not supported (reported: %s).\\n",
+		ALERT( at_warning, "r_glsl120: GLSL 1.20 is not supported (reported: %s).\n",
 			version ? version : "unknown" );
 		return false;
 	}
@@ -789,15 +791,15 @@ static bool GL_InitGLSL120PBR( void )
 		{
 			GLsizei written = 0;
 			pglGetInfoLogARB( program, sizeof( log ), &written, log );
-			log[sizeof( log ) - 1] = '\\0';
-			ALERT( at_warning, "GLSL 1.20 PBR program link failed: %s\\n", log );
+			log[sizeof( log ) - 1] = '\0';
+			ALERT( at_warning, "GLSL 1.20 PBR program link failed: %s\n", log );
 		}
 		pglDeleteObjectARB( program );
 		return false;
 	}
 
 	cg.glsl120_pbr = program;
-	ALERT( at_console, "GLSL 1.20 PBR foundation compiled successfully.\\n" );
+	ALERT( at_console, "GLSL 1.20 PBR foundation compiled successfully.\n" );
 	return true;
 }
 
