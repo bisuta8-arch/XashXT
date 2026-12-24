@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{B2BEB4C1-4C7A-4D30-9F35-8B22A4C4A101}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>client</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <OutDir>$(SolutionDir)temp\client\!release\</OutDir>
+    <IntDir>$(SolutionDir)temp\client\!release\</IntDir>
+    <TargetName>client</TargetName>
+    <TargetExt>.dll</TargetExt>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <Optimization>MaxSpeed</Optimization>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <AdditionalIncludeDirectories>.;..\engine;..\common;..\game_shared;.\render;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;_MBCS;NDEBUG;CLIENT_DLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+      <CompileAs>CompileAsCpp</CompileAs>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <TargetMachine>MachineX86</TargetMachine>
+      <AdditionalDependencies>msvcrt.lib;user32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <IgnoreSpecificDefaultLibraries>libc.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <GenerateMapFile>false</GenerateMapFile>
+      <AdditionalLibraryDirectories>..\common\libs;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include=".\ammo.cpp" />
+    <ClCompile Include=".\ammo_secondary.cpp" />
+    <ClCompile Include=".\ammohistory.cpp" />
+    <ClCompile Include=".\battery.cpp" />
+    <ClCompile Include=".\cdll_int.cpp" />
+    <ClCompile Include="..\game_shared\common.cpp" />
+    <ClCompile Include=".\death.cpp" />
+    <ClCompile Include=".\flashlight.cpp" />
+    <ClCompile Include=".\geiger.cpp" />
+    <ClCompile Include=".\health.cpp" />
+    <ClCompile Include=".\hud.cpp" />
+    <ClCompile Include=".\hud_msg.cpp" />
+    <ClCompile Include=".\hud_redraw.cpp" />
+    <ClCompile Include=".\hud_update.cpp" />
+    <ClCompile Include=".\input.cpp" />
+    <ClCompile Include=".\inputw32.cpp" />
+    <ClCompile Include="..\game_shared\mathlib.cpp" />
+    <ClCompile Include="..\game_shared\matrix.cpp" />
+    <ClCompile Include=".\menu.cpp" />
+    <ClCompile Include=".\message.cpp" />
+    <ClCompile Include=".\motd.cpp" />
+    <ClCompile Include=".\parsemsg.cpp" />
+    <ClCompile Include="..\game_shared\parser.cpp" />
+    <ClCompile Include="..\game_shared\playermove.cpp" />
+    <ClCompile Include=".\render\r_backend.cpp" />
+    <ClCompile Include=".\render\r_beams.cpp" />
+    <ClCompile Include=".\render\r_bloom.cpp" />
+    <ClCompile Include=".\render\r_cull.cpp" />
+    <ClCompile Include=".\render\r_debug.cpp" />
+    <ClCompile Include=".\render\r_grass.cpp" />
+    <ClCompile Include=".\render\r_light.cpp" />
+    <ClCompile Include=".\render\r_main.cpp" />
+    <ClCompile Include=".\render\r_mirror.cpp" />
+    <ClCompile Include=".\render\r_misc.cpp" />
+    <ClCompile Include=".\render\r_monitor.cpp" />
+    <ClCompile Include=".\render\r_movie.cpp" />
+    <ClCompile Include=".\render\r_opengl.cpp" />
+    <ClCompile Include=".\render\r_pbr.cpp" />
+    <ClCompile Include=".\render\r_particle.cpp" />
+    <ClCompile Include=".\render\r_portal.cpp" />
+    <ClCompile Include=".\render\r_shadows.cpp" />
+    <ClCompile Include=".\render\r_sprite.cpp" />
+    <ClCompile Include=".\render\r_studio.cpp" />
+    <ClCompile Include=".\render\r_surf.cpp" />
+    <ClCompile Include=".\render\r_tempents.cpp" />
+    <ClCompile Include=".\render\r_view.cpp" />
+    <ClCompile Include=".\render\r_warp.cpp" />
+    <ClCompile Include=".\render\r_weather.cpp" />
+    <ClCompile Include=".\saytext.cpp" />
+    <ClCompile Include=".\scoreboard.cpp" />
+    <ClCompile Include=".\status_icons.cpp" />
+    <ClCompile Include=".\statusbar.cpp" />
+    <ClCompile Include="..\game_shared\stringlib.cpp" />
+    <ClCompile Include=".\text_message.cpp" />
+    <ClCompile Include=".\train.cpp" />
+    <ClCompile Include=".\utils.cpp" />
+    <ClInclude Include=".\ammo.h" />
+    <ClInclude Include=".\ammohistory.h" />
+    <ClInclude Include="..\game_shared\cdll_dll.h" />
+    <ClInclude Include=".\hud.h" />
+    <ClInclude Include="..\game_shared\mathlib.h" />
+    <ClInclude Include=".\parsemsg.h" />
+    <ClInclude Include="..\game_shared\plane.h" />
+    <ClInclude Include="..\game_shared\pm_defs.h" />
+    <ClInclude Include="..\game_shared\pm_info.h" />
+    <ClInclude Include="..\game_shared\pm_materials.h" />
+    <ClInclude Include="..\game_shared\pm_movevars.h" />
+    <ClInclude Include=".\render\r_grass.h" />
+    <ClInclude Include=".\render\r_opengl.h" />
+    <ClInclude Include=".\render\r_particle.h" />
+    <ClInclude Include=".\render\r_programs.h" />
+    <ClInclude Include=".\render\r_studio.h" />
+    <ClInclude Include=".\render\r_view.h" />
+    <ClInclude Include=".\render\r_weather.h" />
+    <ClInclude Include=".\utils.h" />
+    <ClInclude Include="..\game_shared\vector.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets" />
+</Project>
