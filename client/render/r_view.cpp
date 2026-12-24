@@ -40,6 +40,7 @@ cvar_t	*v_centermove;
 cvar_t	*v_centerspeed;
 cvar_t	*cl_viewsize;
 cvar_t	*gl_renderer;
+cvar_t	*r_glsl120;
 cvar_t	*r_overview;
 cvar_t	*r_finish;
 cvar_t	*r_fastsky;
@@ -171,7 +172,8 @@ void V_Init( void )
 	cl_vsmoothing	= CVAR_REGISTER( "cl_vsmoothing", "0.05", FCVAR_ARCHIVE );
 	r_allow_portals	= CVAR_REGISTER( "gl_allow_portals", "1", FCVAR_ARCHIVE|FCVAR_CLIENTDLL );
 	r_allow_screens	= CVAR_REGISTER( "gl_allow_screens", "1", FCVAR_ARCHIVE|FCVAR_CLIENTDLL );
-	gl_renderer	= CVAR_REGISTER( "gl_renderer", "1", FCVAR_CLIENTDLL|FCVAR_ARCHIVE ); 
+	gl_renderer	= CVAR_REGISTER( "gl_renderer", "1", FCVAR_CLIENTDLL|FCVAR_ARCHIVE );
+	r_glsl120	= CVAR_REGISTER( "r_glsl120", "0", FCVAR_CLIENTDLL|FCVAR_ARCHIVE ); 
 	r_shadows		= CVAR_REGISTER( "r_shadows", "2", FCVAR_CLIENTDLL|FCVAR_ARCHIVE ); 
 
 	r_bloom		= CVAR_REGISTER( "r_bloom", "0", FCVAR_ARCHIVE );
