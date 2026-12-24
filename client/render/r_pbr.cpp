@@ -202,6 +202,21 @@ bool R_PBR_Init( void )
         return false;
     }
 
+    uAlbedoLocation = pglGetUniformLocationARB( g_pbrProgram, "uAlbedoMap" );
+    uLightmapLocation = pglGetUniformLocationARB( g_pbrProgram, "uLightmapMap" );
+    uMRLocation = pglGetUniformLocationARB( g_pbrProgram, "uMetallicRoughnessMap" );
+    uAOLocation = pglGetUniformLocationARB( g_pbrProgram, "uAOMap" );
+    uEmissiveLocation = pglGetUniformLocationARB( g_pbrProgram, "uEmissiveMap" );
+    uUseLightmapLocation = pglGetUniformLocationARB( g_pbrProgram, "uUseLightmapMap" );
+    uLightDirectionLocation = pglGetUniformLocationARB( g_pbrProgram, "uLightDirection" );
+    uLightColorLocation = pglGetUniformLocationARB( g_pbrProgram, "uLightColor" );
+    uAmbientColorLocation = pglGetUniformLocationARB( g_pbrProgram, "uAmbientColor" );
+    uMetallicLocation = pglGetUniformLocationARB( g_pbrProgram, "uMetallic" );
+    uRoughnessLocation = pglGetUniformLocationARB( g_pbrProgram, "uRoughness" );
+    uUseMRLocation = pglGetUniformLocationARB( g_pbrProgram, "uUseMetallicRoughnessMap" );
+    uUseAOLocation = pglGetUniformLocationARB( g_pbrProgram, "uUseAOMap" );
+    uUseEmissiveLocation = pglGetUniformLocationARB( g_pbrProgram, "uUseEmissiveMap" );
+
     ALERT( at_console, "PBR: GLSL 1.20 material program compiled successfully.\n" );
     return true;
 }
@@ -221,10 +236,31 @@ bool R_PBR_Available( void )
     return g_pbrProgram != 0;
 }
 
-void R_PBR_Bind( void )
+bool R_PBR_Enabled( void )
 {
-    if( g_pbrProgram )
-        pglUseProgramObjectARB( g_pbrProgram );
+    return g_pbrProgram != 0 && r_pbr && r_pbr->value != 0.0f;
+}
+
+void R_PBR_Bind( bool useLightmap )
+{
+    if( !g_pbrProgram )
+        return;
+
+    pglUseProgramObjectARB( g_pbrProgram );
+    if( uAlbedoLocation >= 0 ) pglUniform1iARB( uAlbedoLocation, 0 );
+    if( uLightmapLocation >= 0 ) pglUniform1iARB( uLightmapLocation, 1 );
+    if( uMRLocation >= 0 ) pglUniform1iARB( uMRLocation, 2 );
+    if( uAOLocation >= 0 ) pglUniform1iARB( uAOLocation, 3 );
+    if( uEmissiveLocation >= 0 ) pglUniform1iARB( uEmissiveLocation, 0 );
+    if( uUseLightmapLocation >= 0 ) pglUniform1fARB( uUseLightmapLocation, useLightmap ? 1.0f : 0.0f );
+    if( uLightDirectionLocation >= 0 ) pglUniform3fARB( uLightDirectionLocation, 0.35f, 0.55f, 0.76f );
+    if( uLightColorLocation >= 0 ) pglUniform3fARB( uLightColorLocation, 0.75f, 0.75f, 0.75f );
+    if( uAmbientColorLocation >= 0 ) pglUniform3fARB( uAmbientColorLocation, 0.18f, 0.18f, 0.18f );
+    if( uMetallicLocation >= 0 ) pglUniform1fARB( uMetallicLocation, 0.0f );
+    if( uRoughnessLocation >= 0 ) pglUniform1fARB( uRoughnessLocation, 0.8f );
+    if( uUseMRLocation >= 0 ) pglUniform1fARB( uUseMRLocation, 0.0f );
+    if( uUseAOLocation >= 0 ) pglUniform1fARB( uUseAOLocation, 0.0f );
+    if( uUseEmissiveLocation >= 0 ) pglUniform1fARB( uUseEmissiveLocation, 0.0f );
 }
 
 void R_PBR_Unbind( void )
