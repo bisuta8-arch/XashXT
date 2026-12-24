@@ -307,6 +307,7 @@ typedef struct
 	unsigned int	decal1_shader;
 	unsigned int	decal2_shader;
 	unsigned int	decal3_shader;	// for pointlights
+	unsigned int	glsl120_pbr; // GLSL 1.20 PBR foundation
 } ref_programs_t;
 
 typedef struct
