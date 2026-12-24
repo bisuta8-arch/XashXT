@@ -174,12 +174,22 @@ bool R_PBR_Init( void )
     R_PBR_Shutdown();
     if( !r_pbr ) r_pbr = CVAR_REGISTER( "r_pbr", "0", FCVAR_ARCHIVE );
 
+    GLint maxTextureUnits = 0;
+
     if( !GL_Support( R_SHADER_OBJECTS_EXT ) ||
         !GL_Support( R_SHADER_GLSL100_EXT ) ||
         !GL_Support( R_VERTEX_SHADER_EXT ) ||
         !GL_Support( R_FRAGMENT_SHADER_EXT ) )
     {
         ALERT( at_console, "PBR: GLSL 1.00 shader support is unavailable; using classic renderer.\n" );
+        return false;
+    }
+
+    // Albedo, lightmap, metallic/roughness, AO and emissive use units 0..4.
+    pglGetIntegerv( GL_MAX_TEXTURE_UNITS_ARB, &maxTextureUnits );
+    if( maxTextureUnits < 5 )
+    {
+        ALERT( at_console, "PBR: at least five texture units are required; using classic renderer.\n" );
         return false;
     }
 
@@ -267,7 +277,7 @@ void R_PBR_Bind( bool useLightmap )
     if( uLightmapLocation >= 0 ) pglUniform1iARB( uLightmapLocation, 1 );
     if( uMRLocation >= 0 ) pglUniform1iARB( uMRLocation, 2 );
     if( uAOLocation >= 0 ) pglUniform1iARB( uAOLocation, 3 );
-    if( uEmissiveLocation >= 0 ) pglUniform1iARB( uEmissiveLocation, 0 );
+    if( uEmissiveLocation >= 0 ) pglUniform1iARB( uEmissiveLocation, 4 );
     if( uUseLightmapLocation >= 0 ) pglUniform1fARB( uUseLightmapLocation, useLightmap ? 1.0f : 0.0f );
     if( uLightDirectionLocation >= 0 ) pglUniform3fARB( uLightDirectionLocation, 0.35f, 0.55f, 0.76f );
     if( uLightColorLocation >= 0 ) pglUniform3fARB( uLightColorLocation, 0.75f, 0.75f, 0.75f );
