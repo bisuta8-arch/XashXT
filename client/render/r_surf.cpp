@@ -1110,9 +1110,10 @@ void R_RenderBrushPoly( msurface_t *fa, qboolean zpass )
 	if( is_screen || is_cinema ) R_BeginDrawScreen( fa );
 
 	bool usePBR = R_PBR_Enabled() && !r_lightmap->value && !zpass && !draw_mirror && !draw_screen && !is_mirror && !is_screen && !is_cinema;
+	bool useLightmap = false;
 	if( usePBR )
 	{
-		bool useLightmap = worldmodel->lightdata && !r_fullbright->value && fa->lightmaptexturenum >= 0 && GL_Support( R_ARB_MULTITEXTURE );
+		useLightmap = worldmodel->lightdata && !r_fullbright->value && fa->lightmaptexturenum >= 0 && GL_Support( R_ARB_MULTITEXTURE );
 		pglNormal3fv( fa->plane->normal );
 		if( useLightmap )
 			GL_Bind( GL_TEXTURE1, tr.lightmapTextures[fa->lightmaptexturenum] );
