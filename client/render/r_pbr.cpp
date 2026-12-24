@@ -14,6 +14,13 @@
 #define GL_OBJECT_INFO_LOG_LENGTH_ARB    0x8B84
 
 static GLhandleARB g_pbrProgram = 0;
+static cvar_t *r_pbr = NULL;
+static GLint uAlbedoLocation = -1, uLightmapLocation = -1;
+static GLint uMRLocation = -1, uAOLocation = -1, uEmissiveLocation = -1;
+static GLint uUseLightmapLocation = -1;
+static GLint uLightDirectionLocation = -1, uLightColorLocation = -1;
+static GLint uAmbientColorLocation = -1, uMetallicLocation = -1, uRoughnessLocation = -1;
+static GLint uUseMRLocation = -1, uUseAOLocation = -1, uUseEmissiveLocation = -1;
 
 /*
  * Compatibility-profile GLSL 1.20 is intentional: XashXT's renderer uses
@@ -142,6 +149,7 @@ bool R_PBR_Init( void )
     GLint linked = 0;
 
     R_PBR_Shutdown();
+    if( !r_pbr ) r_pbr = CVAR_REGISTER( "r_pbr", "0", FCVAR_ARCHIVE );
 
     if( !GL_Support( R_SHADER_OBJECTS_EXT ) ||
         !GL_Support( R_SHADER_GLSL100_EXT ) ||
