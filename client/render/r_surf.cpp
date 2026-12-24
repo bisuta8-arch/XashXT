@@ -361,7 +361,7 @@ void DrawGLPoly( glpoly_t *p, float xScale, float yScale )
 
 		// Preserve BSP lightmap UVs as the second texture coordinate set for GLSL.
 		if( pglMultiTexCoord2f )
-			pglMultiTexCoord2f( GL_TEXTURE1, v[5], v[6] );
+			pglMultiTexCoord2f( GL_TEXTURE1_ARB, v[5], v[6] );
 
 		pglVertex3fv( v );
 	}
