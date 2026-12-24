@@ -5,9 +5,17 @@
  * This file is part of XashXT and is distributed under the GNU GPL v3 or later.
  */
 #ifdef _WIN32
+/*
+ * The Windows SDK may declare its own HSPRITE handle. Rename that SDK
+ * identifier while Windows headers are parsed; XashXT's client API uses
+ * HSPRITE as an integer handle in cdll_int.h.
+ */
 #ifndef NOGDI
 #define NOGDI
 #endif
+#define HSPRITE HSPRITE_GDI
+#include <windows.h>
+#undef HSPRITE
 #endif
 
 #include "hud.h"
