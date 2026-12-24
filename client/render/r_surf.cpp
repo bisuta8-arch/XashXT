@@ -337,7 +337,7 @@ static void R_BuildLightMap( msurface_t *surf, byte *dest, int stride )
 DrawGLPoly
 ================
 */
-void DrawGLPoly( glpoly_t *p, float xScale, float yScale )
+void DrawGLPoly( glpoly_t *p, float xScale, float yScale, bool pbrPass = false )
 {
 	float		*v;
 	float		sOffset, tOffset;
@@ -358,6 +358,9 @@ void DrawGLPoly( glpoly_t *p, float xScale, float yScale )
 		if( hasScale )
 			pglTexCoord2f(( v[3] + sOffset ) * xScale, ( v[4] + tOffset ) * yScale );
 		else pglTexCoord2f( v[3] + sOffset, v[4] + tOffset );
+
+		if( pbrPass )
+			pglMultiTexCoord2f( GL_TEXTURE1_ARB, v[5], v[6] );
 
 		pglVertex3fv( v );
 	}
@@ -1105,7 +1108,21 @@ void R_RenderBrushPoly( msurface_t *fa, qboolean zpass )
 	if( is_mirror ) R_BeginDrawMirror( fa );
 	if( is_screen || is_cinema ) R_BeginDrawScreen( fa );
 
-	DrawGLPoly( fa->polys, 0.0f, 0.0f );
+	bool usePBR = R_PBR_Enabled() && !zpass && !draw_mirror && !draw_screen && !is_mirror && !is_screen && !is_cinema;
+	if( usePBR )
+	{
+		bool useLightmap = worldmodel->lightdata && !r_fullbright->value && fa->lightmaptexturenum >= 0;
+		pglNormal3fv( fa->plane->normal );
+		if( useLightmap )
+			GL_Bind( GL_TEXTURE1, tr.lightmapTextures[fa->lightmaptexturenum] );
+		R_PBR_Bind( useLightmap );
+	}
+	DrawGLPoly( fa->polys, 0.0f, 0.0f, usePBR );
+	if( usePBR )
+	{
+		R_PBR_Unbind();
+		GL_Bind( GL_TEXTURE0, t->gl_texturenum );
+	}
 
 	if( RI.currententity == GET_ENTITY( 0 ))
 		r_stats.c_world_polys++;
@@ -1150,7 +1167,7 @@ void R_DrawTextureChains( void )
 
 	pglDisable( GL_ALPHA_TEST );
 
-	if( worldmodel->lightdata && !r_fullbright->value )
+	if( worldmodel->lightdata && !r_fullbright->value && !R_PBR_Enabled() )
 	{
 		pglEnable( GL_BLEND );
 		pglDepthMask( GL_FALSE );
@@ -1180,11 +1197,11 @@ void R_DrawTextureChains( void )
 
 		for( ; s != NULL; s = s->texturechain )
 		{
-			if( !r_lightmap->value || r_fullbright->value )
+			if( !r_lightmap->value || r_fullbright->value || R_PBR_Enabled() )
 				R_RenderBrushPoly( s, false );
 		}
 
-		if( !worldmodel->lightdata || r_fullbright->value )
+		if( !worldmodel->lightdata || r_fullbright->value || R_PBR_Enabled() )
 		{
 			pglEnable( GL_BLEND );
 			pglDepthMask( GL_FALSE );
