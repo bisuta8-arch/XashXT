@@ -666,10 +666,7 @@ static const char glsl120_pbr_fragment[] =
 	"#version 120\n"
 	"uniform sampler2D uAlbedoMap;\n"
 	"uniform sampler2D uNormalMap;\n"
-	"uniform sampler2D uMetallicMap;\n"
-	"uniform sampler2D uRoughnessMap;\n"
-	"uniform sampler2D uAOMap;\n"
-	"uniform sampler2D uSpecularMap;\n"
+	"uniform sampler2D uMaterialMap;\n"
 	"uniform sampler2D uLightmap;\n"
 	"uniform sampler2D uEmissiveMap;\n"
 	"uniform samplerCube uEnvironmentMap;\n"
@@ -682,10 +679,7 @@ static const char glsl120_pbr_fragment[] =
 	"uniform float uRoughness;\n"
 	"uniform float uAO;\n"
 	"uniform float uUseNormalMap;\n"
-	"uniform float uUseMetallicMap;\n"
-	"uniform float uUseRoughnessMap;\n"
-	"uniform float uUseAOMap;\n"
-	"uniform float uUseSpecularMap;\n"
+	"uniform float uUseMaterialMap;\n"
 	"uniform float uUseLightmap;\n"
 	"uniform float uUseEmissiveMap;\n"
 	"uniform float uUseEnvironmentMap;\n"
@@ -713,9 +707,13 @@ static const char glsl120_pbr_fragment[] =
 	"    float metallic = clamp(uMetallic, 0.0, 1.0);\n"
 	"    float roughness = clamp(uRoughness, 0.04, 1.0);\n"
 	"    float ao = clamp(uAO, 0.0, 1.0);\n"
-	"    if (uUseMetallicMap > 0.5) metallic *= texture2D(uMetallicMap, vTexCoord).r;\n"
-	"    if (uUseRoughnessMap > 0.5) roughness *= texture2D(uRoughnessMap, vTexCoord).r;\n"
-	"    if (uUseAOMap > 0.5) ao *= texture2D(uAOMap, vTexCoord).r;\n"
+	"    if (uUseMaterialMap > 0.5)\n"
+	"    {\n"
+	"        vec3 material = texture2D(uMaterialMap, vTexCoord).rgb;\n"
+	"        ao *= material.r;\n"
+	"        roughness *= material.g;\n"
+	"        metallic *= material.b;\n"
+	"    }\n"
 	"    vec3 N = getNormal();\n"
 	"    vec3 V = normalize(-vViewPosition);\n"
 	"    vec3 L = normalize(uLightDirection);\n"
@@ -732,7 +730,6 @@ static const char glsl120_pbr_fragment[] =
 	"    float Gv = NdotV / (NdotV * (1.0 - k) + k);\n"
 	"    float Gl = NdotL / (NdotL * (1.0 - k) + k);\n"
 	"    vec3 dielectricF0 = vec3(0.04);\n"
-	"    if (uUseSpecularMap > 0.5) dielectricF0 = texture2D(uSpecularMap, vTexCoord).rgb;\n"
 	"    vec3 F0 = mix(dielectricF0, albedo, metallic);\n"
 	"    vec3 F = F0 + (1.0 - F0) * pow(1.0 - VdotH, 5.0);\n"
 	"    vec3 specular = (D * Gv * Gl * F) / max(4.0 * NdotV * NdotL, 0.001);\n"
@@ -796,13 +793,10 @@ static void GL_InitPBRSamplers( GLhandleARB program )
 	pglUseProgramObjectARB( program );
 	GL_SetPBRSampler( program, "uAlbedoMap", 0 );
 	GL_SetPBRSampler( program, "uNormalMap", 1 );
-	GL_SetPBRSampler( program, "uMetallicMap", 2 );
-	GL_SetPBRSampler( program, "uRoughnessMap", 3 );
-	GL_SetPBRSampler( program, "uAOMap", 4 );
-	GL_SetPBRSampler( program, "uSpecularMap", 5 );
-	GL_SetPBRSampler( program, "uLightmap", 6 );
-	GL_SetPBRSampler( program, "uEmissiveMap", 7 );
-	GL_SetPBRSampler( program, "uEnvironmentMap", 8 );
+	GL_SetPBRSampler( program, "uMaterialMap", 2 );
+	GL_SetPBRSampler( program, "uLightmap", 3 );
+	GL_SetPBRSampler( program, "uEmissiveMap", 4 );
+	GL_SetPBRSampler( program, "uEnvironmentMap", 5 );
 	pglUseProgramObjectARB( 0 );
 }
 
@@ -825,14 +819,14 @@ static bool GL_InitGLSL120PBR( void )
 		return false;
 	}
 
-	// The PBR fragment shader currently uses nine texture samplers.
+	// The packed PBR material layout uses six texture samplers.
 	// Check the fragment-stage limit separately from fixed-function texture units.
 	{
 		GLint maxFragmentTextureUnits = 0;
 		pglGetIntegerv( GL_MAX_TEXTURE_IMAGE_UNITS_ARB, &maxFragmentTextureUnits );
-		if( maxFragmentTextureUnits < 9 )
+		if( maxFragmentTextureUnits < 6 )
 		{
-			ALERT( at_warning, "r_glsl120: PBR requires 9 fragment texture units; hardware reports %d.\n",
+			ALERT( at_warning, "r_glsl120: PBR requires 6 fragment texture units; hardware reports %d.\n",
 				maxFragmentTextureUnits );
 			return false;
 		}
