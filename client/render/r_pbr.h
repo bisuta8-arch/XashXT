@@ -12,7 +12,8 @@
 bool R_PBR_Init( void );
 void R_PBR_Shutdown( void );
 bool R_PBR_Available( void );
-void R_PBR_Bind( void );
+bool R_PBR_Enabled( void );
+void R_PBR_Bind( bool useLightmap );
 void R_PBR_Unbind( void );
 
 #endif /* R_PBR_H */
