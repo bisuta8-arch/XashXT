@@ -106,7 +106,7 @@ void GetPolyTexOffs( glpoly_t *p, cl_entity_t *e, float *s, float *t )
 
 		if( flWidth == 0.0f ) ALERT( at_error, "Width is 0!\n" );
 
-		flRate = abs( flConveyorSpeed ) / flWidth;
+		flRate = fabsf( flConveyorSpeed ) / flWidth;
 		flAngle = ( flConveyorSpeed >= 0 ) ? 180 : 0;
 
 		SinCos( flAngle * ( M_PI / 180.0f ), &sy, &cy );
