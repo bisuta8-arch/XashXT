@@ -115,3 +115,106 @@ jobs:
             temp/client/!release/client.dll
             temp/server/!release/server.dll
           if-no-files-found: error
+
+  mingw32-x86-full-build:
+    name: MinGW-w64 i686 full DLL build
+    runs-on: windows-2022
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up MinGW-w64 32-bit toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW32
+          update: true
+          install: mingw-w64-i686-gcc
+
+      - name: Build client.dll and server.dll with MinGW-w64
+        shell: pwsh
+        run: |
+          $gxx = "C:\msys64\mingw32\bin\g++.exe"
+          $objdump = "C:\msys64\mingw32\bin\objdump.exe"
+          if (-not (Test-Path $gxx)) {
+            throw "MinGW-w64 i686 compiler was not installed."
+          }
+
+          New-Item -ItemType Directory -Force "build/mingw32" | Out-Null
+
+          function Build-MingwDll {
+            param(
+              [string]$ProjectFile,
+              [string]$ProjectDirectory,
+              [string[]]$IncludeDirectories,
+              [string[]]$Definitions,
+              [string]$OutputFile,
+              [string[]]$LinkArguments
+            )
+
+            [xml]$project = Get-Content $ProjectFile
+            $sourceNodes = $project.SelectNodes("//*[local-name()='ClCompile']")
+            $sources = @()
+            foreach ($node in $sourceNodes) {
+              $relative = $node.GetAttribute("Include").Replace('\', [IO.Path]::DirectorySeparatorChar)
+              $fullPath = [IO.Path]::GetFullPath((Join-Path $ProjectDirectory $relative))
+              if (-not (Test-Path $fullPath)) {
+                throw "Source listed in $ProjectFile was not found: $fullPath"
+              }
+              $sources += $fullPath.Replace('\', '/')
+            }
+
+            if ($sources.Count -eq 0) {
+              throw "No C++ source files found in $ProjectFile"
+            }
+
+            $args = @(
+              "-std=gnu++14",
+              "-O2",
+              "-shared",
+              "-static-libgcc",
+              "-static-libstdc++",
+              "-D_WIN32",
+              "-DWIN32",
+              "-D_WINDOWS",
+              "-D_MBCS",
+              "-DNDEBUG",
+              "-DNOMINMAX",
+              "-Ici-compat"
+            )
+            foreach ($directory in $IncludeDirectories) {
+              $args += "-I$directory"
+            }
+            foreach ($definition in $Definitions) {
+              $args += "-D$definition"
+            }
+            $args += $sources
+            $args += $LinkArguments
+            $args += @("-o", $OutputFile)
+
+            Write-Host "Compiling $($sources.Count) translation units from $ProjectFile"
+            & $gxx @args
+            if ($LASTEXITCODE -ne 0) {
+              throw "MinGW-w64 build failed for $ProjectFile (exit code $LASTEXITCODE)"
+            }
+
+            if (-not (Test-Path $OutputFile)) {
+              throw "Compiler returned success but did not create $OutputFile"
+            }
+            & $objdump -f $OutputFile
+            if ($LASTEXITCODE -ne 0) {
+              throw "Could not inspect generated DLL: $OutputFile"
+            }
+          }
+
+          Build-MingwDll -ProjectFile "client/client.vcxproj" -ProjectDirectory "client" -IncludeDirectories @("client", "engine", "common", "game_shared", "client/render") -Definitions @("CLIENT_DLL") -OutputFile "build/mingw32/client.dll" -LinkArguments @("-luser32")
+          Build-MingwDll -ProjectFile "server/server.vcxproj" -ProjectDirectory "server" -IncludeDirectories @("server", "engine", "common", "game_shared", "phys_shared", "server/monsters", "server/physics") -Definitions @() -OutputFile "build/mingw32/server.dll" -LinkArguments @("server/server.def")
+
+      - name: Upload MinGW-w64 Win32 DLL artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: xashxt-mingw32-x86-dlls
+          path: |
+            build/mingw32/client.dll
+            build/mingw32/server.dll
+          if-no-files-found: error
