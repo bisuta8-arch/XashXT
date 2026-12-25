@@ -1,0 +1,220 @@
+name: Windows CI
+
+on:
+  push:
+    branches:
+      - master
+      - feature/pbr-glsl-foundation
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  msvc-x86-source-check:
+    name: MSVC x86 renderer compile check
+    runs-on: windows-2022
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC x86 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      # The repository currently contains Visual C++ 6.0 .dsp projects.
+      # VS 2022 MSBuild cannot build those project files directly, so this
+      # job syntax-compiles the renderer translation units changed for PBR.
+      - name: Compile-check PBR renderer translation units
+        shell: pwsh
+        run: |
+          # common/port.h includes dlfcn.h unconditionally even though this
+          # Windows renderer path does not use the POSIX dynamic-loader API.
+          New-Item -ItemType Directory -Force "ci-compat" | Out-Null
+          Set-Content -Path "ci-compat/dlfcn.h" -Value "" -NoNewline
+
+          $includeArgs = @(
+            "/Ici-compat",
+            "/Iclient",
+            "/Iclient/render",
+            "/Iengine",
+            "/Icommon",
+            "/Igame_shared",
+            "/Icommon/vgui"
+          )
+
+          $compilerArgs = @(
+            "/nologo",
+            "/Zs",
+            "/TP",
+            "/DWIN32",
+            "/D_WINDOWS",
+            "/DCLIENT_DLL",
+            "/DNDEBUG",
+            "/DNOGDI"
+          ) + $includeArgs
+
+          $sources = @(
+            "client/render/r_pbr.cpp",
+            "client/render/r_surf.cpp",
+            "client/render/r_studio.cpp"
+          )
+
+          foreach ($source in $sources) {
+            if (-not (Test-Path $source)) {
+              throw "Required source file not found: $source"
+            }
+
+            Write-Host "::group::MSVC syntax check: $source"
+            & cl.exe @compilerArgs $source
+            if ($LASTEXITCODE -ne 0) {
+              throw "MSVC syntax check failed for $source (exit code $LASTEXITCODE)"
+            }
+            Write-Host "::endgroup::"
+          }
+
+      - name: Verify legacy client project includes PBR source
+        shell: pwsh
+        run: |
+          $project = Get-Content "client/client.dsp" -Raw
+          if ($project -notmatch '(?im)^\s*SOURCE=.*r_pbr\.cpp') {
+            throw "client/client.dsp does not include render/r_pbr.cpp"
+          }
+          Write-Host "Legacy Win32 client project contains r_pbr.cpp."
+
+  msvc-x86-full-build:
+    name: MSVC 2022 Win32 full DLL build
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC x86 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Build client.dll and server.dll
+        shell: pwsh
+        run: |
+          msbuild XashXT-Win32.sln /m /p:Configuration=Release /p:Platform=Win32 /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) {
+            throw "Full Win32 x86 build failed (exit code $LASTEXITCODE)"
+          }
+
+      - name: Upload Win32 DLL artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: xashxt-win32-x86-dlls
+          path: |
+            temp/client/!release/client.dll
+            temp/server/!release/server.dll
+          if-no-files-found: error
+
+  mingw32-x86-full-build:
+    name: MinGW-w64 i686 full DLL build
+    runs-on: windows-2022
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up MinGW-w64 32-bit toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW32
+          update: true
+          install: mingw-w64-i686-gcc
+
+      - name: Build client.dll and server.dll with MinGW-w64
+        shell: pwsh
+        run: |
+          $gxx = "C:\msys64\mingw32\bin\g++.exe"
+          $objdump = "C:\msys64\mingw32\bin\objdump.exe"
+          if (-not (Test-Path $gxx)) {
+            throw "MinGW-w64 i686 compiler was not installed."
+          }
+
+          New-Item -ItemType Directory -Force "build/mingw32" | Out-Null
+
+          function Build-MingwDll {
+            param(
+              [string]$ProjectFile,
+              [string]$ProjectDirectory,
+              [string[]]$IncludeDirectories,
+              [string[]]$Definitions,
+              [string]$OutputFile,
+              [string[]]$LinkArguments
+            )
+
+            [xml]$project = Get-Content $ProjectFile
+            $sourceNodes = $project.SelectNodes("//*[local-name()='ClCompile']")
+            $sources = @()
+            foreach ($node in $sourceNodes) {
+              $relative = $node.GetAttribute("Include").Replace('\', [IO.Path]::DirectorySeparatorChar)
+              $fullPath = [IO.Path]::GetFullPath((Join-Path $ProjectDirectory $relative))
+              if (-not (Test-Path $fullPath)) {
+                throw "Source listed in $ProjectFile was not found: $fullPath"
+              }
+              $sources += $fullPath.Replace('\', '/')
+            }
+
+            if ($sources.Count -eq 0) {
+              throw "No C++ source files found in $ProjectFile"
+            }
+
+            $args = @(
+              "-std=gnu++14",
+              "-O2",
+              "-shared",
+              "-static-libgcc",
+              "-static-libstdc++",
+              "-D_WIN32",
+              "-DWIN32",
+              "-D_WINDOWS",
+              "-D_MBCS",
+              "-DNDEBUG",
+              "-DNOMINMAX",
+              "-Ici-compat"
+            )
+            foreach ($directory in $IncludeDirectories) {
+              $args += "-I$directory"
+            }
+            foreach ($definition in $Definitions) {
+              $args += "-D$definition"
+            }
+            $args += $sources
+            $args += $LinkArguments
+            $args += @("-o", $OutputFile)
+
+            Write-Host "Compiling $($sources.Count) translation units from $ProjectFile"
+            & $gxx @args
+            if ($LASTEXITCODE -ne 0) {
+              throw "MinGW-w64 build failed for $ProjectFile (exit code $LASTEXITCODE)"
+            }
+
+            if (-not (Test-Path $OutputFile)) {
+              throw "Compiler returned success but did not create $OutputFile"
+            }
+            & $objdump -f $OutputFile
+            if ($LASTEXITCODE -ne 0) {
+              throw "Could not inspect generated DLL: $OutputFile"
+            }
+          }
+
+          Build-MingwDll -ProjectFile "client/client.vcxproj" -ProjectDirectory "client" -IncludeDirectories @("client", "engine", "common", "game_shared", "client/render") -Definitions @("CLIENT_DLL") -OutputFile "build/mingw32/client.dll" -LinkArguments @("-luser32")
+          Build-MingwDll -ProjectFile "server/server.vcxproj" -ProjectDirectory "server" -IncludeDirectories @("server", "engine", "common", "game_shared", "phys_shared", "server/monsters", "server/physics") -Definitions @() -OutputFile "build/mingw32/server.dll" -LinkArguments @("server/server.def")
+
+      - name: Upload MinGW-w64 Win32 DLL artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: xashxt-mingw32-x86-dlls
+          path: |
+            build/mingw32/client.dll
+            build/mingw32/server.dll
+          if-no-files-found: error

@@ -13,9 +13,24 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 */
 
+#ifdef _WIN32
+/*
+ * The Windows SDK may declare its own HSPRITE handle. Rename that SDK
+ * identifier while Windows headers are parsed; XashXT's client API uses
+ * HSPRITE as an integer handle in cdll_int.h.
+ */
+#ifndef NOGDI
+#define NOGDI
+#endif
+#define HSPRITE HSPRITE_GDI
+#include <windows.h>
+#undef HSPRITE
+#endif
+
 #include "hud.h"
 #include "utils.h"
 #include "r_local.h"
+#include "r_pbr.h"
 #include "pm_movevars.h"
 #include "xash_features.h"
 #include "mathlib.h"
@@ -105,7 +120,7 @@ void GetPolyTexOffs( glpoly_t *p, cl_entity_t *e, float *s, float *t )
 
 		if( flWidth == 0.0f ) ALERT( at_error, "Width is 0!\n" );
 
-		flRate = abs( flConveyorSpeed ) / flWidth;
+		flRate = fabsf( flConveyorSpeed ) / flWidth;
 		flAngle = ( flConveyorSpeed >= 0 ) ? 180 : 0;
 
 		SinCos( flAngle * ( M_PI / 180.0f ), &sy, &cy );
@@ -337,7 +352,7 @@ static void R_BuildLightMap( msurface_t *surf, byte *dest, int stride )
 DrawGLPoly
 ================
 */
-void DrawGLPoly( glpoly_t *p, float xScale, float yScale )
+void DrawGLPoly( glpoly_t *p, float xScale, float yScale, bool pbrPass = false )
 {
 	float		*v;
 	float		sOffset, tOffset;
@@ -358,6 +373,9 @@ void DrawGLPoly( glpoly_t *p, float xScale, float yScale )
 		if( hasScale )
 			pglTexCoord2f(( v[3] + sOffset ) * xScale, ( v[4] + tOffset ) * yScale );
 		else pglTexCoord2f( v[3] + sOffset, v[4] + tOffset );
+
+		if( pbrPass )
+			pglMultiTexCoord2f( GL_TEXTURE1_ARB, v[5], v[6] );
 
 		pglVertex3fv( v );
 	}
@@ -1105,7 +1123,23 @@ void R_RenderBrushPoly( msurface_t *fa, qboolean zpass )
 	if( is_mirror ) R_BeginDrawMirror( fa );
 	if( is_screen || is_cinema ) R_BeginDrawScreen( fa );
 
-	DrawGLPoly( fa->polys, 0.0f, 0.0f );
+	bool usePBR = R_PBR_Enabled() && GL_Support( R_ARB_MULTITEXTURE ) && !r_lightmap->value && !zpass && !draw_mirror && !draw_screen && !is_mirror && !is_screen && !is_cinema;
+	bool useLightmap = false;
+	if( usePBR )
+	{
+		useLightmap = worldmodel->lightdata && !r_fullbright->value && fa->lightmaptexturenum >= 0 && GL_Support( R_ARB_MULTITEXTURE );
+		pglNormal3fv( fa->plane->normal );
+		if( useLightmap )
+			GL_Bind( GL_TEXTURE1, tr.lightmapTextures[fa->lightmaptexturenum] );
+		GL_Bind( GL_TEXTURE0, t->gl_texturenum );
+		R_PBR_Bind( useLightmap );
+	}
+	DrawGLPoly( fa->polys, 0.0f, 0.0f, usePBR && useLightmap );
+	if( usePBR )
+	{
+		R_PBR_Unbind();
+		GL_Bind( GL_TEXTURE0, t->gl_texturenum );
+	}
 
 	if( RI.currententity == GET_ENTITY( 0 ))
 		r_stats.c_world_polys++;
@@ -1150,7 +1184,7 @@ void R_DrawTextureChains( void )
 
 	pglDisable( GL_ALPHA_TEST );
 
-	if( worldmodel->lightdata && !r_fullbright->value )
+	if( worldmodel->lightdata && !r_fullbright->value && !( R_PBR_Enabled() && GL_Support( R_ARB_MULTITEXTURE ) && !r_lightmap->value ) )
 	{
 		pglEnable( GL_BLEND );
 		pglDepthMask( GL_FALSE );
@@ -1161,6 +1195,8 @@ void R_DrawTextureChains( void )
 	else
 	{
 		pglDisable( GL_BLEND );
+		pglDepthMask( GL_TRUE );
+		pglDepthFunc( GL_LEQUAL );
 		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
 	}
 
@@ -1180,11 +1216,11 @@ void R_DrawTextureChains( void )
 
 		for( ; s != NULL; s = s->texturechain )
 		{
-			if( !r_lightmap->value || r_fullbright->value )
+			if( !r_lightmap->value || r_fullbright->value || ( R_PBR_Enabled() && GL_Support( R_ARB_MULTITEXTURE ) && !r_lightmap->value ) )
 				R_RenderBrushPoly( s, false );
 		}
 
-		if( !worldmodel->lightdata || r_fullbright->value )
+		if( !worldmodel->lightdata || r_fullbright->value || ( R_PBR_Enabled() && GL_Support( R_ARB_MULTITEXTURE ) && !r_lightmap->value ) )
 		{
 			pglEnable( GL_BLEND );
 			pglDepthMask( GL_FALSE );
@@ -1200,7 +1236,7 @@ void R_DrawTextureChains( void )
 		pglDisable( GL_POLYGON_OFFSET_FILL );
 		pglBlendFunc( R_OVERBRIGHT_SFACTOR(), GL_SRC_COLOR );
 
-		if( worldmodel->lightdata && !r_fullbright->value )
+		if( worldmodel->lightdata && !r_fullbright->value && !( R_PBR_Enabled() && GL_Support( R_ARB_MULTITEXTURE ) && !r_lightmap->value ) )
 		{
 			pglEnable( GL_BLEND );
 			pglDepthFunc( GL_EQUAL );
@@ -1214,7 +1250,7 @@ void R_DrawTextureChains( void )
 		}
 	}
 
-	if( worldmodel->lightdata && !r_fullbright->value )
+	if( worldmodel->lightdata && !r_fullbright->value && !( R_PBR_Enabled() && GL_Support( R_ARB_MULTITEXTURE ) && !r_lightmap->value ) )
 	{
 		pglDisable( GL_BLEND );
 		pglDepthMask( GL_TRUE );

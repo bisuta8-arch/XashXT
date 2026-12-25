@@ -13,9 +13,24 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 */
 
+#ifdef _WIN32
+/*
+ * The Windows SDK may declare its own HSPRITE handle. Rename that SDK
+ * identifier while Windows headers are parsed; XashXT's client API uses
+ * HSPRITE as an integer handle in cdll_int.h.
+ */
+#ifndef NOGDI
+#define NOGDI
+#endif
+#define HSPRITE HSPRITE_GDI
+#include <windows.h>
+#undef HSPRITE
+#endif
+
 #include "hud.h"
 #include "utils.h"
 #include "r_local.h"
+#include "r_pbr.h"
 #include "com_model.h"
 #include "r_studioint.h"
 #include "pm_movevars.h"
@@ -3242,6 +3257,30 @@ StudioDrawMeshes
 */
 void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short *pskinref, StudioPassMode drawPass )
 {
+	bool usePBR = ( drawPass == STUDIO_PASS_NORMAL && R_PBR_Enabled() &&
+		m_iRenderMode == kRenderNormal &&
+		m_pCurrentEntity->curstate.rendermode == kRenderNormal &&
+		!( m_nForceFaceFlags & STUDIO_NF_CHROME ) );
+
+	// Keep the classic path for models using transparency, additive blending,
+	// or chrome mapping; the initial PBR pass supports opaque non-chrome meshes only.
+	if( usePBR )
+	{
+		for( int i = 0; i < m_pSubModel->nummesh; i++ )
+		{
+			mstudiomesh_t *pmesh = (mstudiomesh_t *)((byte *)m_pStudioHeader + m_pSubModel->meshindex) + i;
+			int faceFlags = ptexture[pskinref[pmesh->skinref]].flags;
+			if( faceFlags & ( STUDIO_NF_TRANSPARENT | STUDIO_NF_ADDITIVE | STUDIO_NF_CHROME ) )
+				usePBR = false;
+		}
+	}
+
+	if( usePBR )
+	{
+		pglColor4ub( 255, 255, 255, 255 );
+		R_PBR_Bind( false );
+	}
+
 	if( drawPass == STUDIO_PASS_AMBIENT )
 		pglDisable( GL_TEXTURE_2D );
 
@@ -3255,6 +3294,7 @@ void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short
 		float s = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].width;
 		float t = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].height;
 		int nDrawFlags = MESH_NONORMALS;
+		if( usePBR ) nDrawFlags &= ~MESH_NONORMALS;
 
 		// check bounds
 		if( ptexture[pskinref[pmesh->skinref]].index < 0 || ptexture[pskinref[pmesh->skinref]].index > MAX_TEXTURES )
@@ -3373,22 +3413,30 @@ void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short
 			if( m_iRenderMode == kRenderTransColor )
 				nDrawFlags |= MESH_COLOR_ENTITY;
 
-			if( !FBitSet( nDrawFlags, MESH_COLOR_ENTITY ))
+			if( usePBR )
 			{
-				if( iRenderMode == kRenderNormal || iRenderMode == kRenderTransAlpha || iRenderMode == kRenderTransTexture )
+				if( nFaceFlags & STUDIO_NF_FULLBRIGHT )
+					nDrawFlags |= MESH_NOCOLORS;
+				else
 					nDrawFlags |= MESH_COLOR_LIGHTING;
 			}
-
-			if( nFaceFlags & STUDIO_NF_FULLBRIGHT )
+			else
 			{
-				nDrawFlags &= ~MESH_COLOR_LIGHTING;
+				if( !FBitSet( nDrawFlags, MESH_COLOR_ENTITY ))
+				{
+					if( iRenderMode == kRenderNormal || iRenderMode == kRenderTransAlpha || iRenderMode == kRenderTransTexture )
+						nDrawFlags |= MESH_COLOR_LIGHTING;
+				}
+
+				if( nFaceFlags & STUDIO_NF_FULLBRIGHT )
+					nDrawFlags &= ~MESH_COLOR_LIGHTING;
+
+				if( iRenderMode != kRenderTransAlpha && iRenderMode != kRenderNormal )
+					nDrawFlags |= MESH_ALPHA_ENTITY;
 			}
-
-			if( iRenderMode != kRenderTransAlpha && iRenderMode != kRenderNormal )
-				nDrawFlags |= MESH_ALPHA_ENTITY;
-
 			StudioSetRenderMode( iRenderMode );
-			R_SetupOverbright( true );
+			if( !usePBR )
+				R_SetupOverbright( true );
                     }
 
 		StudioDrawMesh( ptricmds, s, t, nDrawFlags, nFaceFlags );
@@ -3407,12 +3455,16 @@ void CStudioModelRenderer :: StudioDrawMeshes( mstudiotexture_t *ptexture, short
 		}
 		else if( drawPass == STUDIO_PASS_NORMAL )
 		{
-			R_SetupOverbright( false );
+			if( !usePBR )
+				R_SetupOverbright( false );
 		}
 	}
 
 	if( drawPass == STUDIO_PASS_AMBIENT )
 		pglEnable( GL_TEXTURE_2D );
+
+	if( usePBR )
+		R_PBR_Unbind();
 }
 
 /*
@@ -3466,13 +3518,11 @@ void CStudioModelRenderer::StudioDrawPoints( void )
 		return;
 	}
 
-	if( m_nForceFaceFlags & STUDIO_NF_CHROME )
-	{
-		scale = 1.0f + m_pCurrentEntity->curstate.renderamt * (1.0f / 255.0f);
+	for( int i = 0; i < m_pSubModel->numnorms && ( m_fRebuildCache || R_PBR_Enabled() ); i++ )
+		m_norms[i] = m_pbonetransform[pnormbone[i]].VectorRotate( pstudionorms[i] );
 
-		for( int i = 0; i < m_pSubModel->numnorms && m_fRebuildCache; i++ )
-			m_norms[i] = m_pbonetransform[pnormbone[i]].VectorRotate( pstudionorms[i] );
-	}
+	if( m_nForceFaceFlags & STUDIO_NF_CHROME )
+		scale = 1.0f + m_pCurrentEntity->curstate.renderamt * (1.0f / 255.0f);
 
 	Vector *lv = m_lightvalues;
 
